@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlacesId, nameContains, normalizeName, pickMatch, sharesDistinctiveWord, type Candidate } from '../src/logic/match.ts';
+import { findDrawnPoi, isPlacesId, nameContains, normalizeName, pickMatch, sharesDistinctiveWord, type Candidate } from '../src/logic/match.ts';
 import { localLanguages, searchLanguage } from '../src/logic/language.ts';
 import { bboxAround, haversine } from '../src/logic/geo.ts';
 
@@ -100,5 +100,31 @@ describe('geo', () => {
     const [w, s, e, n] = bboxAround(BRUSSELS, 300);
     expect(haversine([w, BRUSSELS[1]], [e, BRUSSELS[1]])).toBeCloseTo(600, -1);
     expect(n - s).toBeCloseTo(600 / 111320, 6);
+  });
+});
+
+describe('findDrawnPoi', () => {
+  const drawn = (name: string, east: number, mapboxId: string | null = null) =>
+    ({ mapboxId, name, coordinates: at(BRUSSELS, east, 0) });
+  const place = { mapboxId: 'abc', name: 'Belge Bar & Bistro', coordinates: BRUSSELS };
+
+  it('prefers the same mapbox_id', () => {
+    const byId = drawn('Something else', 80, 'abc');
+    expect(findDrawnPoi(place, [drawn('Belge Bar and Bistro', 5), byId])).toBe(byId);
+  });
+  it('falls back to the name, nearest first', () => {
+    const near = drawn('Belge Bar and Bistro', 5);
+    expect(findDrawnPoi(place, [drawn('Belge Bar & Bistro', 90), near])).toBe(near);
+    expect(findDrawnPoi({ ...place, name: 'Belge' }, [drawn('Belge Bar & Bistro', 20)])?.name).toBe('Belge Bar & Bistro');
+  });
+  it('takes a nearby POI sharing a distinctive word when the names differ', () => {
+    const tile = drawn('Belge Bar & Bistro', 30);
+    expect(findDrawnPoi({ ...place, name: 'Restaurant Belge' }, [drawn('Bar Helsinki', 2), tile])).toBe(tile);
+    expect(findDrawnPoi({ ...place, name: 'Restaurant Belge' }, [drawn('Belge Bar & Bistro', 60)])).toBeNull();
+  });
+  it('finds nothing for other names or far away', () => {
+    expect(findDrawnPoi(place, [drawn('Café Belga', 5)])).toBeNull();
+    expect(findDrawnPoi(place, [drawn('Belge Bar & Bistro', 400)])).toBeNull();
+    expect(findDrawnPoi(place, [])).toBeNull();
   });
 });

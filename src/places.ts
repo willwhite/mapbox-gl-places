@@ -22,6 +22,7 @@ import { errorBody, loadingBody, noMatchBody, placeBody, type CardContext, type 
 import { h, ICONS } from './card/dom.ts';
 import { injectStyles } from './card/styles.ts';
 import { Evented } from './evented.ts';
+import { findDrawnPoi, isPlacesId } from './logic/match.ts';
 import { resolveTheme, type ThemeOption } from './logic/theme.ts';
 import { Replacements } from './poi/replacement.ts';
 import { PlaceResolver, type Via } from './poi/resolve.ts';
@@ -57,6 +58,12 @@ export interface MapboxPlacesOptions {
   };
   /** Inject the card CSS. Default true; set false and load dist/style.css yourself. */
   injectCss?: boolean;
+  /**
+   * Keep the open card in the page URL, so a copied link opens it again. True
+   * adds `?place=<Places id>` to the query string; a string names the
+   * parameter instead. It sits beside the map's own `hash`. Default false.
+   */
+  permalink?: boolean | string;
 }
 
 export type OpenVia = Via | 'id';
@@ -101,6 +108,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     maxAttributes: number;
     render: ((place: Place, tile: PoiProperties) => HTMLElement | null) | null;
     injectCss: boolean;
+    permalink: string | null;
   };
   private map: MapboxMap | null = null;
   private source: StandardSource | null = null;
@@ -133,6 +141,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       maxAttributes: options.card?.maxAttributes ?? 4,
       render: options.card?.render ?? null,
       injectCss: options.injectCss ?? true,
+      permalink: options.permalink === true ? 'place' : options.permalink || null,
     };
     const token = () => this.token();
     const request = (api: ApiName) => this.fire('request', { api, units: 1 });
@@ -149,6 +158,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.onKey = this.onKey.bind(this);
     this.applyTheme = this.applyTheme.bind(this);
     this.onStyleData = this.onStyleData.bind(this);
+    if (this.options.permalink) {
+      this.on('open', (e) => this.writeUrl(e.place ? e.mapboxId : null));
+      this.on('close', () => this.writeUrl(null));
+    }
   }
 
   // ---------- IControl ----------
@@ -186,6 +199,9 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
 
     // The control itself has no UI yet; the panel (categories, recent) comes in Phases 3 and 5.
     this.control = h('div', { class: 'mapboxgl-ctrl mbx-places-ctrl', hidden: true });
+
+    const linked = this.readUrl();
+    if (linked) void this.open(linked);
     return this.control;
   }
 
@@ -278,7 +294,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     return this;
   }
 
-  /** Opens the card for a Places id, e.g. from a list. No map highlight. */
+  /**
+   * Opens the card for a Places id, e.g. from a list. Highlights the POI too
+   * if the map draws it once the camera settles.
+   */
   async open(mapboxId: string): Promise<void> {
     if (!this.map || !mapboxId || mapboxId === this.current) return;
     this.mark('select', null);
@@ -290,7 +309,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       const c = place.place.coordinates;
       const coordinates: [number, number] | null = c ? [c.longitude, c.latitude] : null;
       this.render(this.options.render?.(place.place, {}) || placeBody(this.ctx, place.place, {}, { mapboxId, coordinates }));
-      if (coordinates) this.reveal(coordinates);
+      if (coordinates) {
+        this.reveal(coordinates);
+        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates);
+      }
       this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
     } catch (err) {
       if (this.current === mapboxId) this.render(errorBody(this.ctx, {}, err, { mapboxId, coordinates: null }));
@@ -304,6 +326,47 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.current = null;
     this.el.hidden = true;
     this.fire('close', {});
+  }
+
+  /**
+   * Selects the drawn POI for a card opened by id, once the map is idle.
+   * Skipped if the user has moved on, or if no drawn POI matches.
+   */
+  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number]): void {
+    const map = this.map;
+    if (!map) return;
+    map.once('idle', () => {
+      if (this.map !== map || this.current !== mapboxId || !this.source) return;
+      const drawn = this.source.rendered().map((hit) => ({
+        hit, mapboxId: hit.mapboxId, name: hit.properties.name ?? '', coordinates: hit.coordinates,
+      }));
+      const found = findDrawnPoi({ mapboxId, name, coordinates }, drawn);
+      if (!found) return;
+      this.mark('select', found.hit);
+      // So clicking the highlighted POI doesn't open the same card again.
+      this.current = keyOf(found.hit);
+    });
+    map.triggerRepaint(); // an idle map fires idle again after one frame
+  }
+
+  // ---------- permalink ----------
+
+  /** The Places id in the URL, if permalink is on and it looks like one. */
+  private readUrl(): string | null {
+    const name = this.options.permalink;
+    if (!name) return null;
+    const id = new URLSearchParams(location.search).get(name);
+    return id && isPlacesId(id) ? id : null;
+  }
+
+  /** Writes or removes the card's id, without adding a history entry. */
+  private writeUrl(mapboxId: string | null): void {
+    const name = this.options.permalink;
+    if (!name) return;
+    const url = new URL(location.href);
+    if (mapboxId) url.searchParams.set(name, mapboxId);
+    else url.searchParams.delete(name);
+    if (url.href !== location.href) history.replaceState(history.state, '', url.href);
   }
 
   // ---------- opening a card from the map ----------

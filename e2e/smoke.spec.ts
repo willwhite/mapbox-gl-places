@@ -68,9 +68,58 @@ test('clicking a POI opens its card with one Details request', async ({ page }) 
   expect(calls).toEqual(before);
   await expect(card).toBeVisible();
 
+  // The card is in the URL, for the permalink, until it closes.
+  await expect.poll(() => new URL(page.url()).searchParams.get('place')).toBeTruthy();
+
   // Escape closes the card.
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
+  expect(new URL(page.url()).searchParams.has('place')).toBe(false);
+
+  expect(errors).toEqual([]);
+});
+
+test('a link with ?place= opens the card and highlights the POI', async ({ page, context }) => {
+  // Get a link the way a visitor would: click a POI and copy the URL.
+  await page.goto(`/${AT}`);
+  const point = await findPoi(page, POIS);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByRole('dialog').getByRole('heading')).toContainText(point.name.split(' ')[0], { timeout: 15_000 });
+  // The heading shows the tile's name at once; the id lands when details do.
+  await expect.poll(() => new URL(page.url()).searchParams.get('place'), { timeout: 15_000 }).toBeTruthy();
+  const link = page.url();
+
+  const other = await context.newPage();
+  const errors: string[] = [];
+  other.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  other.on('pageerror', (e) => errors.push(e.message));
+  const calls = { search: 0, details: 0 };
+  other.on('request', (r) => {
+    if (r.url().includes('/search/searchbox/v1/forward')) calls.search++;
+    if (r.url().includes('/places/v1/details/retrieve/')) calls.details++;
+  });
+  await other.goto(link);
+
+  const card = other.getByRole('dialog');
+  await expect(card.getByRole('heading')).toContainText(point.name.split(' ')[0], { timeout: 15_000 });
+  await expect.poll(() => other.evaluate(() => {
+    const w = window as unknown as DemoWindow;
+    return w.map.queryRenderedFeatures({ target: { featuresetId: 'copies', importId: 'mbx-places-highlight' } } as never).length;
+  }), { timeout: 10_000 }).toBe(1);
+  expect(calls).toEqual({ search: 0, details: 1 });
+
+  // Clicking the highlighted POI doesn't open it again. The original is
+  // hidden under its copy, so click where the copy is drawn.
+  const copy = await other.evaluate(() => {
+    const w = window as unknown as DemoWindow;
+    const [f] = w.map.queryRenderedFeatures({ target: { featuresetId: 'copies', importId: 'mbx-places-highlight' } } as never);
+    const p = w.map.project((f.geometry as GeoJSON.Point).coordinates as [number, number]);
+    const box = w.map.getCanvas().getBoundingClientRect();
+    return { x: box.left + p.x, y: box.top + p.y };
+  });
+  await other.mouse.click(copy.x, copy.y);
+  await other.waitForTimeout(1000);
+  expect(calls).toEqual({ search: 0, details: 1 });
 
   expect(errors).toEqual([]);
 });

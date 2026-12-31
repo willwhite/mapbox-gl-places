@@ -58,6 +58,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
+| `permalink` | `false` | Keep the open card in the page URL, so a copied link opens it again. See below. |
 
 ### Events and methods
 
@@ -70,9 +71,28 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 - `error`: `{ api, status, error }`.
 
 There are also these methods:
-- `places.open(mapboxId)` opens a card without a click.
+- `places.open(mapboxId)` opens a card without a click, and highlights the
+  POI if the map draws it.
 - `places.close()` closes it.
 - `places.remove()` takes the plugin off the map.
+
+### Links to a card
+
+With `permalink: true`, the plugin adds the open card's Places id to the
+page's query string, as `?place=<id>`, and removes it when the card closes.
+Pass a string, such as `permalink: 'poi'`, to name the parameter yourself. It
+updates the URL in place, without adding to the browser history.
+
+When the page loads with that parameter, the plugin opens the card and
+highlights the POI once the map has drawn it. Pair it with the map's `hash`
+option and the link keeps the view too:
+
+```js
+const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', hash: true });
+map.addControl(new MapboxPlaces({ permalink: true }));
+```
+
+A card with no details found has no Places id, so it isn't kept in the URL.
 
 ## How it finds the place
 
@@ -121,6 +141,8 @@ fades in as usual.
 The plugin makes billable requests with your token:
 - Places Details on every card open.
 - Search Box on official Standard: one or two requests per open.
+- A link with `permalink` opens its card with one Details request and no
+  search.
 
 The token needs those APIs' scopes. Check the
 [pricing](https://www.mapbox.com/pricing) and the API docs for
