@@ -444,8 +444,20 @@
                     [
                       "==",
                       [
-                        "var",
-                        "icon_name"
+                        "case",
+                        [
+                          "==",
+                          [
+                            "get",
+                            "state"
+                          ],
+                          "select"
+                        ],
+                        "",
+                        [
+                          "var",
+                          "icon_name"
+                        ]
                       ],
                       "marker"
                     ],
@@ -622,8 +634,20 @@
                       [
                         "match",
                         [
-                          "get",
-                          "class"
+                          "case",
+                          [
+                            "==",
+                            [
+                              "get",
+                              "state"
+                            ],
+                            "select"
+                          ],
+                          "",
+                          [
+                            "get",
+                            "class"
+                          ]
                         ],
                         "food_and_drink",
                         [
@@ -705,8 +729,20 @@
                             [
                               "in",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               [
                                 "literal",
@@ -720,8 +756,20 @@
                             [
                               "in",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               [
                                 "literal",
@@ -751,16 +799,40 @@
                             [
                               "==",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               "car-repair"
                             ],
                             [
                               "in",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               [
                                 "literal",
@@ -790,16 +862,40 @@
                             [
                               "==",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               "picnic-site"
                             ],
                             [
                               "==",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               "park_like"
                             ]
@@ -908,8 +1004,20 @@
                       [
                         "match",
                         [
-                          "get",
-                          "class"
+                          "case",
+                          [
+                            "==",
+                            [
+                              "get",
+                              "state"
+                            ],
+                            "select"
+                          ],
+                          "",
+                          [
+                            "get",
+                            "class"
+                          ]
                         ],
                         "food_and_drink",
                         [
@@ -991,8 +1099,20 @@
                             [
                               "in",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               [
                                 "literal",
@@ -1006,8 +1126,20 @@
                             [
                               "in",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               [
                                 "literal",
@@ -1037,16 +1169,40 @@
                             [
                               "==",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               "car-repair"
                             ],
                             [
                               "in",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               [
                                 "literal",
@@ -1076,16 +1232,40 @@
                             [
                               "==",
                               [
-                                "var",
-                                "icon_name"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "var",
+                                  "icon_name"
+                                ]
                               ],
                               "picnic-site"
                             ],
                             [
                               "==",
                               [
-                                "get",
-                                "class"
+                                "case",
+                                [
+                                  "==",
+                                  [
+                                    "get",
+                                    "state"
+                                  ],
+                                  "select"
+                                ],
+                                "",
+                                [
+                                  "get",
+                                  "class"
+                                ]
                               ],
                               "park_like"
                             ]

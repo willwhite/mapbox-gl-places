@@ -116,7 +116,8 @@ A card with no details found has no Places id, so it isn't kept in the URL.
 
 On official Standard the `poi` featureset can only hide a POI, so the
 selected POI is shown differently there. The plugin hides it and draws a
-highlighted copy in its own import, using Standard's own icons. Hovering only
+highlighted copy in its own import, using Standard's own icons in grey with
+bold text, so every selected place looks the same. Hovering only
 changes the cursor; there's no hover highlight on official Standard. Updating
 the copy relies on a private GL JS call, `map.style.getSource(id, scope)`. If
 that call goes away, the copy updates more slowly.
