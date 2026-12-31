@@ -26,13 +26,17 @@ import { resolveTheme, type ThemeOption } from './logic/theme.ts';
 import { Replacements } from './poi/replacement.ts';
 import { PlaceResolver, type Via } from './poi/resolve.ts';
 import type { PoiHit } from './poi/source.ts';
-import { StandardSource } from './poi/standard-source.ts';
+import { findStandardImport, StandardSource } from './poi/standard-source.ts';
 import type { Place, PoiProperties } from './types.ts';
 
 export interface MapboxPlacesOptions {
   /** Defaults to the token passed to the Map, then the mapboxgl global (UMD). */
   accessToken?: string | null;
-  /** The id Standard is imported under. Default 'basemap'. */
+  /**
+   * The id Standard is imported under. By default the plugin finds it: the
+   * import with a `poi` featureset, preferring 'basemap', which is the id GL
+   * gives Standard when it's the map's style URL.
+   */
   importId?: string;
   /**
    * Find POIs that have no mapbox_id with Search Box. Default true. Pass
@@ -96,7 +100,7 @@ const keyOf = (hit: PoiHit) => hit.mapboxId ?? `${hit.properties.name}@${hit.coo
 export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IControl {
   private options: {
     accessToken: string | null;
-    importId: string;
+    importId: string | null;
     search: { language?: string } | null;
     theme: ThemeOption;
     compactBreakpoint: number;
@@ -107,8 +111,12 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     instantHighlights: boolean;
   };
   private map: MapboxMap | null = null;
-  private source: StandardSource;
-  private replacements: Replacements;
+  private source: StandardSource | null = null;
+  private replacements: Replacements | null = null;
+  /** The import that holds Standard: the option, or found when the style loads. */
+  private importId: string;
+  private warnedNoStandard = false;
+  private idleCheck = false;
   private resolver: PlaceResolver;
   private ctx: CardContext;
   private control!: HTMLElement;
@@ -125,7 +133,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const search = options.search ?? true;
     this.options = {
       accessToken: options.accessToken ?? null,
-      importId: options.importId ?? 'basemap',
+      importId: options.importId ?? null,
       search: search === false ? null : search === true ? {} : search,
       theme: options.theme ?? 'map',
       compactBreakpoint: options.card?.compactBreakpoint ?? 640,
@@ -140,8 +148,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const places = new PlacesClient({ token, onRequest: () => request('places') });
     const searchClient = this.options.search ? new SearchClient({ token, onRequest: () => request('search') }) : null;
     this.resolver = new PlaceResolver({ places, search: searchClient, language: this.options.search?.language });
-    this.source = new StandardSource({ featuresetId: 'poi', importId: this.options.importId });
-    this.replacements = new Replacements({ basemapImportId: this.options.importId, instant: this.options.instantHighlights });
+    this.importId = this.options.importId ?? 'basemap';
     this.ctx = {
       headingId: `mbx-places-name-${++instances}`,
       attributes: this.options.attributes,
@@ -150,6 +157,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     };
     this.onKey = this.onKey.bind(this);
     this.applyTheme = this.applyTheme.bind(this);
+    this.onStyleData = this.onStyleData.bind(this);
   }
 
   // ---------- IControl ----------
@@ -170,13 +178,11 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.el = h('section', { class: 'mbx-poi-card', role: 'dialog', 'aria-labelledby': this.ctx.headingId, hidden: true }, closeBtn, this.body);
     container.appendChild(this.el);
 
-    this.source.attach(map, {
-      enter: (hit) => { this.mark('hover', hit); this.fire('hover', { tile: hit.properties, mapboxId: hit.mapboxId }); },
-      leave: () => { this.mark('hover', null); this.fire('hover', { tile: null, mapboxId: null }); },
-      click: (hit) => void this.openHit(hit),
-      blankClick: () => this.close(),
-    });
-    this.replacements.attach(map, (hit) => void this.openHit(hit));
+    if (!this.options.importId) {
+      if (map.isStyleLoaded()) this.importId = this.findImport() ?? this.importId;
+      map.on('styledata', this.onStyleData);
+    }
+    this.bind(this.importId);
 
     document.addEventListener('keydown', this.onKey);
     map.on('styledata', this.applyTheme); // fires when lightPreset changes
@@ -197,14 +203,74 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (!map) return;
     this.close();
     this.mark('hover', null);
-    this.replacements.detach();
-    this.source.detach();
+    this.unbind();
+    map.off('styledata', this.onStyleData);
     map.off('styledata', this.applyTheme);
     document.removeEventListener('keydown', this.onKey);
     this.resizeObserver?.disconnect();
     this.el.remove();
     this.control.remove();
     this.map = null;
+  }
+
+  // ---------- finding Standard ----------
+
+  /** Listens to Standard's POIs in this import, and draws highlights for them. */
+  private bind(importId: string): void {
+    const map = this.map;
+    if (!map) return;
+    this.unbind();
+    this.importId = importId;
+    this.source = new StandardSource({ featuresetId: 'poi', importId });
+    this.source.attach(map, {
+      enter: (hit) => { this.mark('hover', hit); this.fire('hover', { tile: hit.properties, mapboxId: hit.mapboxId }); },
+      leave: () => { this.mark('hover', null); this.fire('hover', { tile: null, mapboxId: null }); },
+      click: (hit) => void this.openHit(hit),
+      blankClick: () => this.close(),
+    });
+    this.replacements = new Replacements({ basemapImportId: importId, instant: this.options.instantHighlights });
+    this.replacements.attach(map, (hit) => void this.openHit(hit));
+  }
+
+  private unbind(): void {
+    if (!this.source) return;
+    this.close();
+    this.mark('hover', null);
+    this.replacements?.detach();
+    this.source.detach();
+    this.source = null;
+    this.replacements = null;
+  }
+
+  private findImport(): string | null {
+    const id = this.map ? findStandardImport(this.map) : null;
+    if (!id && !this.warnedNoStandard) {
+      this.warnedNoStandard = true;
+      console.warn("MapboxPlaces: no Mapbox Standard import with a 'poi' featureset on this map, so POIs won't open cards. Pass `importId` if Standard is there under another id.");
+    }
+    return id;
+  }
+
+  /**
+   * A new style may import Standard under another id. Checked on every
+   * styledata, because setStyle's diff swaps imports without a style.load.
+   */
+  private onStyleData(): void {
+    const map = this.map;
+    if (!map) return;
+    // An import's featuresets are known once it has loaded, before the
+    // whole style reports loaded, so don't wait for that.
+    const id = findStandardImport(map);
+    if (id && id !== this.importId) this.bind(id);
+    else if (!id && !this.idleCheck) {
+      // Mid-swap there's briefly no Standard; warn only if there still isn't
+      // one once the map settles.
+      this.idleCheck = true;
+      map.once('idle', () => {
+        this.idleCheck = false;
+        if (this.map && !findStandardImport(this.map)) this.findImport();
+      });
+    }
   }
 
   // ---------- public API ----------
@@ -296,6 +362,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const prev = kind === 'hover' ? this.hovered : this.selected;
     if (prev === hit || (prev && hit && prev.feature === hit.feature)) return;
     if (kind === 'hover') this.hovered = hit; else this.selected = hit;
+    if (!this.source || !this.replacements) return;
 
     if (prev) this.source.setState(prev, STATE_KEYS[kind], false);
     if (hit && this.source.stylesExposeIds) {
@@ -330,7 +397,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
   private applyTheme(): void {
     const map = this.map;
     if (!map || !this.el) return;
-    const theme = resolveTheme(this.options.theme, () => map.getConfigProperty(this.options.importId, 'lightPreset'));
+    const theme = resolveTheme(this.options.theme, () => map.getConfigProperty(this.importId, 'lightPreset'));
     this.el.classList.toggle('is-dark', theme === 'dark');
     this.el.classList.toggle('is-light', theme === 'light');
   }

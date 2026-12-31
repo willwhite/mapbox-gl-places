@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyPoi } from '../src/logic/poi.ts';
+import { classifyPoi, pickStandardImport } from '../src/logic/poi.ts';
 import { resolveTheme, themeFromPreset } from '../src/logic/theme.ts';
 
 describe('classifyPoi', () => {
@@ -43,5 +43,21 @@ describe('theme', () => {
   it('follows the system when the map has no lightPreset', () => {
     expect(resolveTheme('map', () => { throw new Error('no import'); })).toBe(null);
     expect(resolveTheme('map', () => undefined)).toBe(null);
+  });
+});
+
+describe('pickStandardImport', () => {
+  const has = (...ids: string[]) => (id: string) => ids.includes(id);
+  it('prefers basemap', () => {
+    expect(pickStandardImport(['other', 'basemap'], has('other', 'basemap'))).toBe('basemap');
+  });
+  it('finds Standard under another id', () => {
+    expect(pickStandardImport(['mine', 'standard'], has('standard'))).toBe('standard');
+  });
+  it('skips a basemap import without POIs', () => {
+    expect(pickStandardImport(['basemap', 'std'], has('std'))).toBe('std');
+  });
+  it('returns null when no import has POIs', () => {
+    expect(pickStandardImport(['basemap'], has())).toBeNull();
   });
 });

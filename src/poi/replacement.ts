@@ -151,6 +151,9 @@ export class Replacements {
     const map = this.map;
     if (!map) return;
     if (!this.hasImport()) {
+      // Wait for Standard's import: ours goes after it, so copies sit on top
+      // of its labels. onStyleData adds it then.
+      if (!this.standardPresent()) return;
       // Above everything else, so copies sit on top of Standard's labels.
       map.addImport({ id: this.importId, url: '', data: fragment as never });
     }
@@ -167,8 +170,20 @@ export class Replacements {
   }
 
   private onStyleData(): void {
+    // setStyle diffs by default, and a diff can drop our import without a
+    // style.load. Put it back once the new style has settled.
+    if (!this.hasImport() && this.standardPresent()) {
+      this.onStyleLoad();
+      return;
+    }
     this.mirrorConfig();
     this.flush();
+  }
+
+  /** Is Standard's import in the style yet? True when the private list isn't there to check. */
+  private standardPresent(): boolean {
+    const fragments = (this.map as unknown as { style?: { fragments?: { id: string }[] } } | null)?.style?.fragments;
+    return Array.isArray(fragments) ? fragments.some((f) => f.id === this.basemapImportId) : true;
   }
 
   /**

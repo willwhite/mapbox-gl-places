@@ -29,7 +29,7 @@ const PAGES: [string, string][] = [['Official Standard', './'], ['UMD build', '.
 const VIA: Record<MapboxPlacesEvents['open']['via'], string> = {
   tile: 'mapbox_id from the tile',
   search: 'found with Search Box',
-  none: 'no Search Box match',
+  none: 'no details found',
   id: 'opened by id',
 };
 

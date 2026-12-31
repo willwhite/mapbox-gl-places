@@ -2,7 +2,7 @@
 // or without mapbox_id in the featureset: POIs without one are found through
 // Search Box by the caller.
 import type { Map as MapboxMap } from 'mapbox-gl';
-import { classifyPoi } from '../logic/poi.ts';
+import { classifyPoi, pickStandardImport } from '../logic/poi.ts';
 import type { PoiProperties } from '../types.ts';
 import type { PoiHit, PoiSourceEvents } from './source.ts';
 
@@ -106,4 +106,18 @@ export class StandardSource {
       feature,
     };
   }
+}
+
+/** The id of the import that holds Standard on this map, or null. Call once the style has loaded. */
+export function findStandardImport(map: MapboxMap): string | null {
+  // The private import list is cheap; getStyle() serializes the whole style.
+  const fragments = (map as unknown as { style?: { fragments?: { id: string }[] } }).style?.fragments;
+  let ids: string[];
+  if (Array.isArray(fragments)) ids = fragments.map((f) => f.id);
+  else {
+    try { ids = (map.getStyle()?.imports ?? []).map((i) => i.id); } catch { return null; }
+  }
+  return pickStandardImport(ids, (id) => {
+    try { return map.getFeaturesetDescriptors(id).some((d) => d.featuresetId === 'poi'); } catch { return false; }
+  });
 }

@@ -17,3 +17,13 @@ export function classifyPoi(props: PoiProperties | null | undefined): PoiKind {
   if (props?.group === 'poi') return 'without-id';
   return 'other';
 }
+
+/**
+ * Which import holds Standard: the one with a `poi` featureset, preferring
+ * `basemap`, the id GL gives Standard when it's the map's style URL. Null when
+ * no import has one.
+ */
+export function pickStandardImport(importIds: readonly string[], hasPoi: (importId: string) => boolean): string | null {
+  if (importIds.includes('basemap') && hasPoi('basemap')) return 'basemap';
+  return importIds.find((id) => id !== 'basemap' && hasPoi(id)) ?? null;
+}

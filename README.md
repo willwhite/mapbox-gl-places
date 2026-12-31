@@ -49,7 +49,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | Option | Default | |
 |---|---|---|
 | `accessToken` | see above | |
-| `importId` | `'basemap'` | The id Standard is imported under. |
+| `importId` | found | The id Standard is imported under. The plugin finds it on its own: the import with a `poi` featureset, preferring `basemap`, the id GL gives Standard when it's the map's style URL. It follows `setStyle` too. |
 | `search` | `true` | Find POIs that have no `mapbox_id` with Search Box. `{ language: 'fi' }` fixes the search language. `false` turns it off: those POIs get a "No details found" card. |
 | `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
