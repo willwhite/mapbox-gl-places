@@ -45,9 +45,7 @@ export async function startDemo(page: string, basemap: ImportSpecification): Pro
     hash: true,
   });
   map.on('load', () => {
-    // ?fade=1 turns instant highlights off, to compare with GL's usual fade.
-    const instantHighlights = new URLSearchParams(location.search).get('fade') !== '1';
-    const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken, instantHighlights });
+    const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken });
     map.addControl(places);
     slot.append(controls(map, places, page));
     Object.assign(window, { places, map }); // handy for poking at in the console
@@ -115,18 +113,6 @@ function controls(map: mapboxgl.Map, places: MapboxPlaces, page: string): HTMLEl
   places.on('open', (e) => { via.textContent = `${e.tile.name ?? e.place?.name ?? 'Place'}: ${VIA[e.via]}`; });
   places.on('error', (e) => { via.textContent = `Error: ${e.api ?? ''} ${e.status ?? e.error.message}`; });
 
-  // Experimental: pause GL's label fade while highlights swap (official Standard only).
-  const fadeOn = new URLSearchParams(location.search).get('fade') === '1';
-  const fadeLink = (text: string, fade: boolean) => {
-    const a = link(text, '', fade === fadeOn);
-    const params = new URLSearchParams(location.search);
-    if (fade) params.set('fade', '1'); else params.delete('fade');
-    const q = params.toString();
-    a.href = location.pathname + (q ? `?${q}` : '') + location.hash;
-    return a;
-  };
-  const highlight = group('Highlight', [fadeLink('Instant', false), fadeLink('Fade', true)]);
-
-  panel.append(pages, locations, presets, highlight, group('Last card', [via]));
+  panel.append(pages, locations, presets, group('Last card', [via]));
   return panel;
 }

@@ -57,7 +57,6 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
-| `instantHighlights` | `false` | Experimental. Switch the selected highlight on official Standard in one frame, by pausing GL's label fade during the swap. |
 
 ### Events and methods
 
@@ -94,10 +93,10 @@ the copy relies on a private GL JS call, `map.style.getSource(id, scope)`. If
 that call goes away, the copy updates more slowly.
 
 GL fades labels in and out over 300 ms, so a new copy would fade in. The
-experimental `instantHighlights` option pauses that fade while the copy is
-swapped in or out, so the highlight changes in one frame. It writes GL's
-private `_fadeDuration`, and only does so while the camera is still. The demo
-turns it on; its Highlight switch compares the two.
+plugin pauses that fade while the copy is swapped in or out, so the highlight
+changes in one frame. That writes GL's private `_fadeDuration`, and only while
+the camera is still. While the map moves, or if GL drops that field, the copy
+fades in as usual.
 
 ## Limitations
 
