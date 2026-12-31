@@ -320,7 +320,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       if (coordinates) {
         if (fromLink) this.map?.easeTo({ center: coordinates, zoom: LINK_ZOOM, offset: this.cardOffset(), duration: 0 });
         else this.reveal(coordinates);
-        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates);
+        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates, fromLink);
       }
       this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
     } catch (err) {
@@ -339,9 +339,11 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
 
   /**
    * Selects the drawn POI for a card opened by id, once the map is idle.
-   * Skipped if the user has moved on, or if no drawn POI matches.
+   * Skipped if the user has moved on, or if no drawn POI matches. For a
+   * link, also centres on the POI: Places' coordinates can be 10–20 m from
+   * where the map draws it.
    */
-  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number]): void {
+  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number], centre: boolean): void {
     const map = this.map;
     if (!map) return;
     map.once('idle', () => {
@@ -352,6 +354,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       const found = findDrawnPoi({ mapboxId, name, coordinates }, drawn);
       if (!found) return;
       this.mark('select', found.hit);
+      if (centre) {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        map.easeTo({ center: found.hit.coordinates, offset: this.cardOffset(), duration: reduce ? 0 : 300 });
+      }
       // So clicking the highlighted POI doesn't open the same card again.
       this.current = keyOf(found.hit);
     });
