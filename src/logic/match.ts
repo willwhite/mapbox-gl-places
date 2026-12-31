@@ -89,6 +89,39 @@ export function pickMatch(tile: TilePoi, candidates: Candidate[]): Match | null 
   );
 }
 
+export interface DrawnPoi {
+  mapboxId: string | null;
+  name: string;
+  coordinates: [number, number];
+}
+
+/** How far a drawn POI may be from a place opened by id, for the word rule. */
+export const DRAWN_WORD_DISTANCE = 50;
+
+/**
+ * The drawn POI that is this place, for highlighting a card opened by id:
+ * the same mapbox_id, else pickMatch's name rules, else the nearest POI
+ * within 50 m sharing a distinctive word. That last rule is looser than
+ * matching a click, because the id already says which place it is, and
+ * Places and the map often name it differently ("Restaurant Belge" and
+ * "Belge Bar & Bistro").
+ */
+export function findDrawnPoi<T extends DrawnPoi>(
+  place: { mapboxId: string; name: string; coordinates: [number, number] },
+  drawn: T[],
+): T | null {
+  const same = drawn.find((d) => d.mapboxId === place.mapboxId);
+  if (same) return same;
+  const candidates = drawn.map((d, i) => ({ mapboxId: String(i), name: d.name, coordinates: d.coordinates }));
+  const match = pickMatch({ name: place.name, coordinates: place.coordinates }, candidates);
+  if (match) return drawn[Number(match.candidate.mapboxId)];
+  const near = drawn
+    .map((d) => ({ d, distance: haversine(place.coordinates, d.coordinates) }))
+    .filter(({ d, distance }) => distance <= DRAWN_WORD_DISTANCE && sharesDistinctiveWord(place.name, d.name))
+    .sort((a, b) => a.distance - b.distance)[0];
+  return near?.d ?? null;
+}
+
 /**
  * True for ids Places Details accepts: base64url of `urn:mbxpoi:…`. Search Box
  * also returns other kinds, such as `urn:mbxret:…`, which Details rejects.

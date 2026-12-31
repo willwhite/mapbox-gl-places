@@ -5,7 +5,7 @@
 // is what lets the copy use Standard's real icons.
 import type { Map as MapboxMap } from 'mapbox-gl';
 import fragment from '../style/replacement.json';
-import type { PoiHit } from './source.ts';
+import { isPin, type PoiHit } from './source.ts';
 
 export type CopyState = 'select' | 'viewed';
 
@@ -361,6 +361,7 @@ export class Replacements {
   }
 
   private setHide(hit: PoiHit, hide: boolean): void {
+    if (isPin(hit)) return; // nothing drawn under it
     try {
       this.map?.setFeatureState(hit.feature as Parameters<MapboxMap['setFeatureState']>[0], { hide });
     } catch { /* feature's tile is gone: nothing to show again */ }

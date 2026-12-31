@@ -17,7 +17,11 @@ describe('replacement fragment', () => {
     expect(layer['source-layer']).toBeUndefined();
     expect(layer.filter).toBeUndefined();
     expect(layer.layout['icon-allow-overlap']).toBe(true);
-    expect(layer.layout['icon-image']).toEqual(vendored.layers.find((l: { id: string }) => l.id === 'poi-label').layout['icon-image']);
+    // Standard's icon expression, but for the grey-when-selected wrappers.
+    const original = vendored.layers.find((l: { id: string }) => l.id === 'poi-label').layout['icon-image'];
+    expect(unwrapSelected(layer.layout['icon-image'])).toEqual(original);
+    expect(JSON.stringify(layer.layout['icon-image'])).toContain('["case",["==",["get","state"],"select"],"",["get","class"]]');
+    expect(JSON.stringify(layer.layout['icon-image'])).toContain('"#ffffff"');
     expect(committed.sources[SOURCE_ID].type).toBe('geojson');
     expect(committed.sprite).toBe(vendored.sprite);
   });
@@ -32,3 +36,15 @@ describe('replacement fragment', () => {
     expect(() => buildReplacement({ layers: [] })).toThrow(/no poi-label/);
   });
 });
+
+/** Undoes greyWhenSelected and invertAtNight: ['case', <selected…>, value, x] back to x. */
+function unwrapSelected(expr: unknown): unknown {
+  if (Array.isArray(expr)) {
+    if (expr[0] === 'case' && expr.length === 4 && JSON.stringify(expr[1]).includes('["==",["get","state"],"select"]')) {
+      return unwrapSelected(expr[3]);
+    }
+    return expr.map(unwrapSelected);
+  }
+  if (expr && typeof expr === 'object') return Object.fromEntries(Object.entries(expr).map(([k, v]) => [k, unwrapSelected(v)]));
+  return expr;
+}

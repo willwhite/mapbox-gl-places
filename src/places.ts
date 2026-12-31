@@ -22,10 +22,11 @@ import { errorBody, loadingBody, noMatchBody, placeBody, type CardContext, type 
 import { h, ICONS } from './card/dom.ts';
 import { injectStyles } from './card/styles.ts';
 import { Evented } from './evented.ts';
+import { findDrawnPoi, isPlacesId } from './logic/match.ts';
 import { resolveTheme, type ThemeOption } from './logic/theme.ts';
 import { Replacements } from './poi/replacement.ts';
 import { PlaceResolver, type Via } from './poi/resolve.ts';
-import type { PoiHit } from './poi/source.ts';
+import { isPin, pinHit, type PoiHit } from './poi/source.ts';
 import { findStandardImport, StandardSource } from './poi/standard-source.ts';
 import type { Place, PoiProperties } from './types.ts';
 
@@ -57,6 +58,13 @@ export interface MapboxPlacesOptions {
   };
   /** Inject the card CSS. Default true; set false and load dist/style.css yourself. */
   injectCss?: boolean;
+  /**
+   * Keep the open card in the URL fragment, so a copied link opens it again.
+   * True adds `place=<Places id>`; a string names the parameter instead.
+   * Default false. Throws if the map's `hash` is `true`, which replaces the
+   * whole fragment: give the map's hash a name, such as `hash: 'map'`.
+   */
+  permalink?: boolean | string;
 }
 
 export type OpenVia = Via | 'id';
@@ -88,6 +96,9 @@ type Kind = keyof typeof STATE_KEYS;
 
 let instances = 0;
 
+/** Zoom a permalink opens at, centred on its place. */
+const LINK_ZOOM = 17;
+
 const keyOf = (hit: PoiHit) => hit.mapboxId ?? `${hit.properties.name}@${hit.coordinates.join(',')}`;
 
 export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IControl {
@@ -101,6 +112,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     maxAttributes: number;
     render: ((place: Place, tile: PoiProperties) => HTMLElement | null) | null;
     injectCss: boolean;
+    permalink: string | null;
   };
   private map: MapboxMap | null = null;
   private source: StandardSource | null = null;
@@ -133,6 +145,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       maxAttributes: options.card?.maxAttributes ?? 4,
       render: options.card?.render ?? null,
       injectCss: options.injectCss ?? true,
+      permalink: options.permalink === true ? 'place' : options.permalink || null,
     };
     const token = () => this.token();
     const request = (api: ApiName) => this.fire('request', { api, units: 1 });
@@ -149,11 +162,16 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.onKey = this.onKey.bind(this);
     this.applyTheme = this.applyTheme.bind(this);
     this.onStyleData = this.onStyleData.bind(this);
+    if (this.options.permalink) {
+      this.on('open', (e) => this.writeUrl(e.place ? e.mapboxId : null));
+      this.on('close', () => this.writeUrl(null));
+    }
   }
 
   // ---------- IControl ----------
 
   onAdd(map: MapboxMap): HTMLElement {
+    this.checkHash(map);
     this.map = map;
     if (this.options.injectCss) injectStyles();
     if (!this.token()) {
@@ -186,6 +204,9 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
 
     // The control itself has no UI yet; the panel (categories, recent) comes in Phases 3 and 5.
     this.control = h('div', { class: 'mapboxgl-ctrl mbx-places-ctrl', hidden: true });
+
+    const linked = this.readUrl();
+    if (linked) void this.openById(linked, true);
     return this.control;
   }
 
@@ -278,8 +299,17 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     return this;
   }
 
-  /** Opens the card for a Places id, e.g. from a list. No map highlight. */
+  /**
+   * Opens the card for a Places id, e.g. from a list, and highlights the
+   * place on the map once the camera settles: the POI if the map draws it,
+   * otherwise a pin.
+   */
   async open(mapboxId: string): Promise<void> {
+    return this.openById(mapboxId, false);
+  }
+
+  /** `fromLink`: the place sets the view, over the map's own hash. */
+  private async openById(mapboxId: string, fromLink: boolean): Promise<void> {
     if (!this.map || !mapboxId || mapboxId === this.current) return;
     this.mark('select', null);
     this.current = mapboxId;
@@ -290,7 +320,11 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       const c = place.place.coordinates;
       const coordinates: [number, number] | null = c ? [c.longitude, c.latitude] : null;
       this.render(this.options.render?.(place.place, {}) || placeBody(this.ctx, place.place, {}, { mapboxId, coordinates }));
-      if (coordinates) this.reveal(coordinates);
+      if (coordinates) {
+        if (fromLink) this.map?.easeTo({ center: coordinates, zoom: LINK_ZOOM, offset: this.cardOffset(), duration: 0 });
+        else this.reveal(coordinates);
+        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates, fromLink, place.place.primary_category);
+      }
       this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
     } catch (err) {
       if (this.current === mapboxId) this.render(errorBody(this.ctx, {}, err, { mapboxId, coordinates: null }));
@@ -304,6 +338,91 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.current = null;
     this.el.hidden = true;
     this.fire('close', {});
+  }
+
+  /**
+   * Selects the drawn POI for a card opened by id, once the map is idle.
+   * Skipped if the user has moved on, or if no drawn POI matches. For a
+   * link, also centres on the POI: Places' coordinates can be 10–20 m from
+   * where the map draws it. If no drawn POI matches, as where nearby labels
+   * hide it or Places puts it far from the map's icon, the plugin draws its
+   * own pin at the place instead, so the map always shows where it is.
+   */
+  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number], centre: boolean, category?: string): void {
+    const map = this.map;
+    if (!map) return;
+    map.once('idle', () => {
+      if (this.map !== map || this.current !== mapboxId || !this.source) return;
+      const drawn = this.source.rendered().map((hit) => ({
+        hit, mapboxId: hit.mapboxId, name: hit.properties.name ?? '', coordinates: hit.coordinates,
+      }));
+      const found = findDrawnPoi({ mapboxId, name, coordinates }, drawn);
+      if (!found) {
+        this.mark('select', pinHit(mapboxId, name, coordinates, category));
+        return;
+      }
+      this.mark('select', found.hit);
+      // A snap, like the first move: the link's view is still being set up.
+      if (centre) map.easeTo({ center: found.hit.coordinates, offset: this.cardOffset(), duration: 0 });
+      // So clicking the highlighted POI doesn't open the same card again.
+      this.current = keyOf(found.hit);
+    });
+    map.triggerRepaint(); // an idle map fires idle again after one frame
+  }
+
+  // ---------- permalink ----------
+
+  /**
+   * The card's id shares the URL fragment with the map's hash, which only
+   * works when that hash is named (`#map=17/60.17/24.94&place=…`). An unnamed
+   * hash rewrites the whole fragment whenever the map moves, and can't read
+   * its position with another parameter there. GL keeps the hash as the
+   * private `map._hash`; if that's gone, there's nothing to check.
+   */
+  private checkHash(map: MapboxMap): void {
+    const name = this.options.permalink;
+    if (!name) return;
+    const hash = (map as unknown as { _hash?: { _hashName?: string } })._hash;
+    if (!hash) return;
+    if (!hash._hashName) {
+      throw new Error("MapboxPlaces: permalink can't share the URL fragment with the map's `hash: true`. Name the map's hash instead, such as `hash: 'map'`.");
+    }
+    if (hash._hashName === encodeURIComponent(name)) {
+      throw new Error(`MapboxPlaces: permalink and the map's hash both use '${name}'. Give one of them another name.`);
+    }
+  }
+
+  /** The fragment as key=value parts, the format GL's named hash writes. */
+  private static fragment(): [string, string][] {
+    return location.hash.slice(1).split('&').filter(Boolean).map((part) => {
+      const i = part.indexOf('=');
+      return i < 0 ? [part, ''] : [part.slice(0, i), part.slice(i + 1)];
+    });
+  }
+
+  /** The Places id in the URL fragment, if permalink is on and it looks like one. */
+  private readUrl(): string | null {
+    const name = this.options.permalink;
+    if (!name) return null;
+    const part = MapboxPlaces.fragment().find(([key]) => key === encodeURIComponent(name));
+    if (!part) return null;
+    const id = decodeURIComponent(part[1]);
+    return isPlacesId(id) ? id : null;
+  }
+
+  /**
+   * Writes or removes the card's id in the fragment, keeping its other parts
+   * (the map's hash), without adding a history entry.
+   */
+  private writeUrl(mapboxId: string | null): void {
+    const name = this.options.permalink;
+    if (!name) return;
+    const key = encodeURIComponent(name);
+    const parts = MapboxPlaces.fragment().filter(([k]) => k !== key);
+    if (mapboxId) parts.push([key, encodeURIComponent(mapboxId)]);
+    const fragment = parts.map(([k, v]) => (v ? `${k}=${v}` : k)).join('&');
+    const href = location.href.replace(/#.*$/, '') + (fragment ? `#${fragment}` : '');
+    if (href !== location.href) history.replaceState(history.state, '', href);
   }
 
   // ---------- opening a card from the map ----------
@@ -355,8 +474,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (kind === 'hover') this.hovered = hit; else this.selected = hit;
     if (!this.source || !this.replacements) return;
 
-    if (prev) this.source.setState(prev, STATE_KEYS[kind], false);
-    if (hit && this.source.stylesExposeIds) {
+    if (prev && !isPin(prev)) this.source.setState(prev, STATE_KEYS[kind], false);
+    if (hit && this.source.stylesExposeIds && !isPin(hit)) {
       this.source.setState(hit, STATE_KEYS[kind], true);
       if (kind === 'select') this.replacements.set('select', []);
       return;
@@ -397,7 +516,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (e.key === 'Escape' && this.current) this.close();
   }
 
-  // Pan only if the card covers the POI.
+  // Pan only if the card covers the POI, or it's off the map: a card opened
+  // by id, such as from a link made on a wider screen.
   private reveal(coords: [number, number]): void {
     const map = this.map;
     if (!map) return;
@@ -408,11 +528,31 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const top = card.top - box.top;
     const m = 24;
     const covered = p.x > left - m && p.x < left + card.width + m && p.y > top - m && p.y < top + card.height + m;
-    if (!covered) return;
-    const compact = this.el.classList.contains('is-compact');
-    const offset: [number, number] = compact ? [0, -card.height / 2] : [card.width / 2 + 12, 0];
+    const offMap = p.x < m || p.x > box.width - m || p.y < m || p.y > box.height - m;
+    if (!covered && !offMap) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.easeTo({ center: coords, offset, duration: reduce ? 0 : 500 });
+    map.easeTo({ center: coords, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
+  }
+
+  /**
+   * Where to centre a place so the open card doesn't cover it. Above a bottom
+   * sheet, the middle of the space left. Beside the desktop card, the middle
+   * of the map when the card in its corner leaves that clear, otherwise the
+   * middle of the space beside the card.
+   */
+  private cardOffset(): [number, number] {
+    const map = this.map;
+    if (!map) return [0, 0];
+    const card = this.el.getBoundingClientRect();
+    if (this.el.classList.contains('is-compact')) return [0, -card.height / 2];
+    const box = map.getContainer().getBoundingClientRect();
+    // Room for the POI's icon and label around the centre.
+    const mx = 80;
+    const my = 40;
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    const clear = cx + mx < card.left || cx - mx > card.right || cy + my < card.top || cy - my > card.bottom;
+    return clear ? [0, 0] : [card.width / 2 + 12, 0];
   }
 }
 

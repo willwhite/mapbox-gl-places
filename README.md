@@ -58,6 +58,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
+| `permalink` | `false` | Keep the open card in the URL fragment, so a copied link opens it again. Needs a named map `hash`. See below. |
 
 ### Events and methods
 
@@ -70,9 +71,37 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 - `error`: `{ api, status, error }`.
 
 There are also these methods:
-- `places.open(mapboxId)` opens a card without a click.
+- `places.open(mapboxId)` opens a card without a click, and highlights the
+  place on the map: the POI if the map draws it, otherwise the plugin's own
+  pin, as for a link.
 - `places.close()` closes it.
 - `places.remove()` takes the plugin off the map.
+
+### Links to a card
+
+It's off by default. With `permalink: true`, the plugin adds the open card's
+Places id to the URL fragment, as `place=<id>`, and removes it when the card
+closes. Pass a string, such as `permalink: 'poi'`, to name the parameter
+yourself. It updates the URL in place, without adding to the browser history.
+
+When the page loads with that parameter, the plugin opens the card, centres
+the map on the place at zoom 17 beside the card, and highlights the POI. If the
+map doesn't draw a POI for the place there, because nearby labels hide it or
+Places puts it far from the map's icon, the plugin draws its own pin at the
+place instead. The place decides the view, over any position in the map's
+hash, so the link shows the place on any screen size.
+
+The map's `hash` option has to be named to share the fragment, such as
+`hash: 'map'`, which gives URLs like `#map=17/60.17/24.94&place=…`. With
+`hash: true`, GL rewrites the whole fragment whenever the map moves, so
+adding the plugin with `permalink` throws:
+
+```js
+const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', hash: 'map' });
+map.addControl(new MapboxPlaces({ permalink: true }));
+```
+
+A card with no details found has no Places id, so it isn't kept in the URL.
 
 ## How it finds the place
 
@@ -88,7 +117,9 @@ There are also these methods:
 
 On official Standard the `poi` featureset can only hide a POI, so the
 selected POI is shown differently there. The plugin hides it and draws a
-highlighted copy in its own import, using Standard's own icons. Hovering only
+highlighted copy in its own import, using Standard's own icons in grey with
+bold text, so every selected place looks the same. At dusk and night it's
+inverted: a white icon with white text. Hovering only
 changes the cursor; there's no hover highlight on official Standard. Updating
 the copy relies on a private GL JS call, `map.style.getSource(id, scope)`. If
 that call goes away, the copy updates more slowly.
@@ -121,6 +152,8 @@ fades in as usual.
 The plugin makes billable requests with your token:
 - Places Details on every card open.
 - Search Box on official Standard: one or two requests per open.
+- A link with `permalink` opens its card with one Details request and no
+  search.
 
 The token needs those APIs' scopes. Check the
 [pricing](https://www.mapbox.com/pricing) and the API docs for
