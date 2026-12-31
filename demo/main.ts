@@ -2,4 +2,4 @@
 // Search Box and highlights use hide and replace.
 import { startDemo } from './shared.ts';
 
-await startDemo('Official Standard', { id: 'basemap', url: 'mapbox://styles/mapbox/standard' });
+await startDemo({ id: 'basemap', url: 'mapbox://styles/mapbox/standard' });
