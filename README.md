@@ -84,9 +84,11 @@ closes. Pass a string, such as `permalink: 'poi'`, to name the parameter
 yourself. It updates the URL in place, without adding to the browser history.
 
 When the page loads with that parameter, the plugin opens the card, centres
-the map on the place at zoom 17 beside the card, and highlights the POI. The
-place decides the view, over any position in the map's hash, so the link
-shows the place on any screen size.
+the map on the place at zoom 17 beside the card, and highlights the POI. If the
+map doesn't draw a POI for the place there, because nearby labels hide it or
+Places puts it far from the map's icon, the plugin draws its own pin at the
+place instead. The place decides the view, over any position in the map's
+hash, so the link shows the place on any screen size.
 
 The map's `hash` option has to be named to share the fragment, such as
 `hash: 'map'`, which gives URLs like `#map=17/60.17/24.94&place=…`. With

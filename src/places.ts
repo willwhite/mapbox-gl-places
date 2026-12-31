@@ -26,7 +26,7 @@ import { findDrawnPoi, isPlacesId } from './logic/match.ts';
 import { resolveTheme, type ThemeOption } from './logic/theme.ts';
 import { Replacements } from './poi/replacement.ts';
 import { PlaceResolver, type Via } from './poi/resolve.ts';
-import type { PoiHit } from './poi/source.ts';
+import { isPin, pinHit, type PoiHit } from './poi/source.ts';
 import { findStandardImport, StandardSource } from './poi/standard-source.ts';
 import type { Place, PoiProperties } from './types.ts';
 
@@ -322,7 +322,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       if (coordinates) {
         if (fromLink) this.map?.easeTo({ center: coordinates, zoom: LINK_ZOOM, offset: this.cardOffset(), duration: 0 });
         else this.reveal(coordinates);
-        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates, fromLink);
+        this.highlightPlace(mapboxId, place.place.name ?? '', coordinates, fromLink, place.place.primary_category);
       }
       this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
     } catch (err) {
@@ -343,9 +343,11 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
    * Selects the drawn POI for a card opened by id, once the map is idle.
    * Skipped if the user has moved on, or if no drawn POI matches. For a
    * link, also centres on the POI: Places' coordinates can be 10–20 m from
-   * where the map draws it.
+   * where the map draws it. If no drawn POI matches a link, as where nearby
+   * labels hide it or Places puts it far from the map's icon, the plugin draws
+   * its own pin at the place instead, so the link always shows where it is.
    */
-  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number], centre: boolean): void {
+  private highlightPlace(mapboxId: string, name: string, coordinates: [number, number], centre: boolean, category?: string): void {
     const map = this.map;
     if (!map) return;
     map.once('idle', () => {
@@ -354,7 +356,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
         hit, mapboxId: hit.mapboxId, name: hit.properties.name ?? '', coordinates: hit.coordinates,
       }));
       const found = findDrawnPoi({ mapboxId, name, coordinates }, drawn);
-      if (!found) return;
+      if (!found) {
+        if (centre) this.mark('select', pinHit(mapboxId, name, coordinates, category));
+        return;
+      }
       this.mark('select', found.hit);
       if (centre) {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -470,8 +475,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (kind === 'hover') this.hovered = hit; else this.selected = hit;
     if (!this.source || !this.replacements) return;
 
-    if (prev) this.source.setState(prev, STATE_KEYS[kind], false);
-    if (hit && this.source.stylesExposeIds) {
+    if (prev && !isPin(prev)) this.source.setState(prev, STATE_KEYS[kind], false);
+    if (hit && this.source.stylesExposeIds && !isPin(hit)) {
       this.source.setState(hit, STATE_KEYS[kind], true);
       if (kind === 'select') this.replacements.set('select', []);
       return;
