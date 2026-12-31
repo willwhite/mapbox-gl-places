@@ -21,6 +21,7 @@ describe('replacement fragment', () => {
     const original = vendored.layers.find((l: { id: string }) => l.id === 'poi-label').layout['icon-image'];
     expect(unwrapSelected(layer.layout['icon-image'])).toEqual(original);
     expect(JSON.stringify(layer.layout['icon-image'])).toContain('["case",["==",["get","state"],"select"],"",["get","class"]]');
+    expect(JSON.stringify(layer.layout['icon-image'])).toContain('"#ffffff"');
     expect(committed.sources[SOURCE_ID].type).toBe('geojson');
     expect(committed.sprite).toBe(vendored.sprite);
   });
@@ -36,10 +37,10 @@ describe('replacement fragment', () => {
   });
 });
 
-/** Undoes greyWhenSelected: ['case', selected, '', x] back to x. */
+/** Undoes greyWhenSelected and invertAtNight: ['case', <selected…>, value, x] back to x. */
 function unwrapSelected(expr: unknown): unknown {
   if (Array.isArray(expr)) {
-    if (expr[0] === 'case' && expr.length === 4 && JSON.stringify(expr[1]) === '["==",["get","state"],"select"]' && expr[2] === '') {
+    if (expr[0] === 'case' && expr.length === 4 && JSON.stringify(expr[1]).includes('["==",["get","state"],"select"]')) {
       return unwrapSelected(expr[3]);
     }
     return expr.map(unwrapSelected);

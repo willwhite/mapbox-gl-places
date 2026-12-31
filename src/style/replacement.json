@@ -444,20 +444,8 @@
                     [
                       "==",
                       [
-                        "case",
-                        [
-                          "==",
-                          [
-                            "get",
-                            "state"
-                          ],
-                          "select"
-                        ],
-                        "",
-                        [
-                          "var",
-                          "icon_name"
-                        ]
+                        "var",
+                        "icon_name"
                       ],
                       "marker"
                     ],
@@ -934,373 +922,409 @@
                 "background": [
                   "case",
                   [
-                    "==",
+                    "all",
                     [
-                      "config",
-                      "backgroundPointOfInterestLabels"
-                    ],
-                    "circle"
-                  ],
-                  [
-                    "match",
-                    [
-                      "config",
-                      "theme"
-                    ],
-                    "monochrome",
-                    "hsl(0, 0%, 65%)",
-                    [
-                      "case",
+                      "==",
                       [
-                        "==",
-                        [
-                          "config",
-                          "colorModePointOfInterestLabels"
-                        ],
-                        "single"
+                        "get",
+                        "state"
+                      ],
+                      "select"
+                    ],
+                    [
+                      "match",
+                      [
+                        "config",
+                        "lightPreset"
                       ],
                       [
-                        "match",
+                        "dusk",
+                        "night"
+                      ],
+                      true,
+                      false
+                    ],
+                    [
+                      "==",
+                      [
+                        "config",
+                        "backgroundPointOfInterestLabels"
+                      ],
+                      "circle"
+                    ]
+                  ],
+                  "#ffffff",
+                  [
+                    "case",
+                    [
+                      "==",
+                      [
+                        "config",
+                        "backgroundPointOfInterestLabels"
+                      ],
+                      "circle"
+                    ],
+                    [
+                      "match",
+                      [
+                        "config",
+                        "theme"
+                      ],
+                      "monochrome",
+                      "hsl(0, 0%, 65%)",
+                      [
+                        "case",
                         [
-                          "config",
-                          "lightPreset"
+                          "==",
+                          [
+                            "config",
+                            "colorModePointOfInterestLabels"
+                          ],
+                          "single"
                         ],
                         [
-                          "dusk",
-                          "night"
-                        ],
-                        [
-                          "hsla",
+                          "match",
                           [
-                            "var",
-                            "h_colorPointOfInterestLabels"
+                            "config",
+                            "lightPreset"
                           ],
                           [
-                            "var",
-                            "s_colorPointOfInterestLabels"
+                            "dusk",
+                            "night"
                           ],
                           [
-                            "min",
+                            "hsla",
                             [
-                              "+",
-                              [
-                                "var",
-                                "l_colorPointOfInterestLabels"
-                              ],
-                              20
+                              "var",
+                              "h_colorPointOfInterestLabels"
                             ],
-                            100
+                            [
+                              "var",
+                              "s_colorPointOfInterestLabels"
+                            ],
+                            [
+                              "min",
+                              [
+                                "+",
+                                [
+                                  "var",
+                                  "l_colorPointOfInterestLabels"
+                                ],
+                                20
+                              ],
+                              100
+                            ],
+                            [
+                              "var",
+                              "a_colorPointOfInterestLabels"
+                            ]
                           ],
                           [
-                            "var",
-                            "a_colorPointOfInterestLabels"
+                            "config",
+                            "colorPointOfInterestLabels"
                           ]
                         ],
                         [
-                          "config",
-                          "colorPointOfInterestLabels"
-                        ]
-                      ],
-                      [
-                        "match",
-                        [
-                          "case",
+                          "match",
                           [
-                            "==",
+                            "case",
+                            [
+                              "==",
+                              [
+                                "get",
+                                "state"
+                              ],
+                              "select"
+                            ],
+                            "",
                             [
                               "get",
-                              "state"
-                            ],
-                            "select"
+                              "class"
+                            ]
                           ],
-                          "",
+                          "food_and_drink",
                           [
-                            "get",
-                            "class"
-                          ]
-                        ],
-                        "food_and_drink",
-                        [
-                          "match",
-                          [
-                            "config",
-                            "lightPreset"
-                          ],
-                          [
-                            "dusk",
-                            "night"
-                          ],
-                          "hsl(40, 95%, 70%)",
-                          "hsl(30, 100%, 60%)"
-                        ],
-                        "education",
-                        [
-                          "match",
-                          [
-                            "config",
-                            "lightPreset"
-                          ],
-                          [
-                            "dusk",
-                            "night"
-                          ],
-                          "hsl(30, 50%, 70%)",
-                          "hsl(30, 50%, 50%)"
-                        ],
-                        "medical",
-                        [
-                          "match",
-                          [
-                            "config",
-                            "lightPreset"
-                          ],
-                          [
-                            "dusk",
-                            "night"
-                          ],
-                          "hsl(0, 70%, 70%)",
-                          "hsl(0, 94%, 72%)"
-                        ],
-                        "sport_and_leisure",
-                        [
-                          "match",
-                          [
-                            "config",
-                            "lightPreset"
-                          ],
-                          [
-                            "dusk",
-                            "night"
-                          ],
-                          "hsl(190, 60%, 70%)",
-                          "hsl(190, 75%, 50%)"
-                        ],
-                        [
-                          "store_like",
-                          "food_and_drink_stores"
-                        ],
-                        [
-                          "match",
-                          [
-                            "config",
-                            "lightPreset"
-                          ],
-                          [
-                            "dusk",
-                            "night"
-                          ],
-                          "hsl(210, 70%, 75%)",
-                          "hsl(210, 75%, 65%)"
-                        ],
-                        [
-                          "case",
-                          [
-                            "any",
+                            "match",
                             [
-                              "in",
+                              "config",
+                              "lightPreset"
+                            ],
+                            [
+                              "dusk",
+                              "night"
+                            ],
+                            "hsl(40, 95%, 70%)",
+                            "hsl(30, 100%, 60%)"
+                          ],
+                          "education",
+                          [
+                            "match",
+                            [
+                              "config",
+                              "lightPreset"
+                            ],
+                            [
+                              "dusk",
+                              "night"
+                            ],
+                            "hsl(30, 50%, 70%)",
+                            "hsl(30, 50%, 50%)"
+                          ],
+                          "medical",
+                          [
+                            "match",
+                            [
+                              "config",
+                              "lightPreset"
+                            ],
+                            [
+                              "dusk",
+                              "night"
+                            ],
+                            "hsl(0, 70%, 70%)",
+                            "hsl(0, 94%, 72%)"
+                          ],
+                          "sport_and_leisure",
+                          [
+                            "match",
+                            [
+                              "config",
+                              "lightPreset"
+                            ],
+                            [
+                              "dusk",
+                              "night"
+                            ],
+                            "hsl(190, 60%, 70%)",
+                            "hsl(190, 75%, 50%)"
+                          ],
+                          [
+                            "store_like",
+                            "food_and_drink_stores"
+                          ],
+                          [
+                            "match",
+                            [
+                              "config",
+                              "lightPreset"
+                            ],
+                            [
+                              "dusk",
+                              "night"
+                            ],
+                            "hsl(210, 70%, 75%)",
+                            "hsl(210, 75%, 65%)"
+                          ],
+                          [
+                            "case",
+                            [
+                              "any",
                               [
-                                "case",
+                                "in",
                                 [
-                                  "==",
+                                  "case",
                                   [
-                                    "get",
-                                    "state"
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
                                   ],
-                                  "select"
+                                  "",
+                                  [
+                                    "var",
+                                    "icon_name"
+                                  ]
                                 ],
-                                "",
                                 [
-                                  "var",
-                                  "icon_name"
+                                  "literal",
+                                  [
+                                    "communications-tower",
+                                    "museum",
+                                    "zoo"
+                                  ]
                                 ]
                               ],
                               [
-                                "literal",
+                                "in",
                                 [
-                                  "communications-tower",
-                                  "museum",
-                                  "zoo"
+                                  "case",
+                                  [
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
+                                  ],
+                                  "",
+                                  [
+                                    "get",
+                                    "class"
+                                  ]
+                                ],
+                                [
+                                  "literal",
+                                  [
+                                    "arts_and_entertainment",
+                                    "historic",
+                                    "landmark"
+                                  ]
                                 ]
                               ]
                             ],
                             [
-                              "in",
+                              "match",
                               [
-                                "case",
-                                [
-                                  "==",
-                                  [
-                                    "get",
-                                    "state"
-                                  ],
-                                  "select"
-                                ],
-                                "",
-                                [
-                                  "get",
-                                  "class"
-                                ]
+                                "config",
+                                "lightPreset"
                               ],
                               [
-                                "literal",
+                                "dusk",
+                                "night"
+                              ],
+                              "hsl(320, 70%, 75%)",
+                              "hsl(320, 85%, 72%)"
+                            ],
+                            [
+                              "any",
+                              [
+                                "==",
                                 [
-                                  "arts_and_entertainment",
-                                  "historic",
-                                  "landmark"
+                                  "case",
+                                  [
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
+                                  ],
+                                  "",
+                                  [
+                                    "var",
+                                    "icon_name"
+                                  ]
+                                ],
+                                "car-repair"
+                              ],
+                              [
+                                "in",
+                                [
+                                  "case",
+                                  [
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
+                                  ],
+                                  "",
+                                  [
+                                    "get",
+                                    "class"
+                                  ]
+                                ],
+                                [
+                                  "literal",
+                                  [
+                                    "commercial_services",
+                                    "motorist",
+                                    "lodging"
+                                  ]
                                 ]
                               ]
-                            ]
-                          ],
-                          [
-                            "match",
-                            [
-                              "config",
-                              "lightPreset"
                             ],
                             [
-                              "dusk",
-                              "night"
-                            ],
-                            "hsl(320, 70%, 75%)",
-                            "hsl(320, 85%, 72%)"
-                          ],
-                          [
-                            "any",
-                            [
-                              "==",
+                              "match",
                               [
-                                "case",
-                                [
-                                  "==",
-                                  [
-                                    "get",
-                                    "state"
-                                  ],
-                                  "select"
-                                ],
-                                "",
-                                [
-                                  "var",
-                                  "icon_name"
-                                ]
-                              ],
-                              "car-repair"
-                            ],
-                            [
-                              "in",
-                              [
-                                "case",
-                                [
-                                  "==",
-                                  [
-                                    "get",
-                                    "state"
-                                  ],
-                                  "select"
-                                ],
-                                "",
-                                [
-                                  "get",
-                                  "class"
-                                ]
+                                "config",
+                                "lightPreset"
                               ],
                               [
-                                "literal",
+                                "dusk",
+                                "night"
+                              ],
+                              "hsl(260, 70%, 70%)",
+                              "hsl(250, 75%, 72%)"
+                            ],
+                            [
+                              "any",
+                              [
+                                "==",
                                 [
-                                  "commercial_services",
-                                  "motorist",
-                                  "lodging"
-                                ]
+                                  "case",
+                                  [
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
+                                  ],
+                                  "",
+                                  [
+                                    "var",
+                                    "icon_name"
+                                  ]
+                                ],
+                                "picnic-site"
+                              ],
+                              [
+                                "==",
+                                [
+                                  "case",
+                                  [
+                                    "==",
+                                    [
+                                      "get",
+                                      "state"
+                                    ],
+                                    "select"
+                                  ],
+                                  "",
+                                  [
+                                    "get",
+                                    "class"
+                                  ]
+                                ],
+                                "park_like"
                               ]
-                            ]
-                          ],
-                          [
-                            "match",
-                            [
-                              "config",
-                              "lightPreset"
                             ],
                             [
-                              "dusk",
-                              "night"
-                            ],
-                            "hsl(260, 70%, 70%)",
-                            "hsl(250, 75%, 72%)"
-                          ],
-                          [
-                            "any",
-                            [
-                              "==",
+                              "match",
                               [
-                                "case",
-                                [
-                                  "==",
-                                  [
-                                    "get",
-                                    "state"
-                                  ],
-                                  "select"
-                                ],
-                                "",
-                                [
-                                  "var",
-                                  "icon_name"
-                                ]
+                                "config",
+                                "lightPreset"
                               ],
-                              "picnic-site"
-                            ],
-                            [
-                              "==",
                               [
-                                "case",
-                                [
-                                  "==",
-                                  [
-                                    "get",
-                                    "state"
-                                  ],
-                                  "select"
-                                ],
-                                "",
-                                [
-                                  "get",
-                                  "class"
-                                ]
+                                "dusk",
+                                "night"
                               ],
-                              "park_like"
+                              "hsl(110, 55%, 65%)",
+                              "hsl(110, 70%, 40%)"
+                            ],
+                            [
+                              "match",
+                              [
+                                "config",
+                                "lightPreset"
+                              ],
+                              [
+                                "dusk",
+                                "night"
+                              ],
+                              "hsl(209, 20%, 70%)",
+                              "hsl(200, 20%, 55%)"
                             ]
-                          ],
-                          [
-                            "match",
-                            [
-                              "config",
-                              "lightPreset"
-                            ],
-                            [
-                              "dusk",
-                              "night"
-                            ],
-                            "hsl(110, 55%, 65%)",
-                            "hsl(110, 70%, 40%)"
-                          ],
-                          [
-                            "match",
-                            [
-                              "config",
-                              "lightPreset"
-                            ],
-                            [
-                              "dusk",
-                              "night"
-                            ],
-                            "hsl(209, 20%, 70%)",
-                            "hsl(200, 20%, 55%)"
                           ]
                         ]
                       ]
-                    ]
-                  ],
-                  "hsla(0,0, 0, 0)"
+                    ],
+                    "hsla(0,0, 0, 0)"
+                  ]
                 ],
                 "icon-stroke": [
                   "case",
