@@ -72,7 +72,8 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 
 There are also these methods:
 - `places.open(mapboxId)` opens a card without a click, and highlights the
-  POI if the map draws it.
+  place on the map: the POI if the map draws it, otherwise the plugin's own
+  pin, as for a link.
 - `places.close()` closes it.
 - `places.remove()` takes the plugin off the map.
 

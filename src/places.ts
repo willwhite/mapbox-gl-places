@@ -300,8 +300,9 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
   }
 
   /**
-   * Opens the card for a Places id, e.g. from a list. Highlights the POI too
-   * if the map draws it once the camera settles.
+   * Opens the card for a Places id, e.g. from a list, and highlights the
+   * place on the map once the camera settles: the POI if the map draws it,
+   * otherwise a pin.
    */
   async open(mapboxId: string): Promise<void> {
     return this.openById(mapboxId, false);
@@ -343,9 +344,9 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
    * Selects the drawn POI for a card opened by id, once the map is idle.
    * Skipped if the user has moved on, or if no drawn POI matches. For a
    * link, also centres on the POI: Places' coordinates can be 10–20 m from
-   * where the map draws it. If no drawn POI matches a link, as where nearby
-   * labels hide it or Places puts it far from the map's icon, the plugin draws
-   * its own pin at the place instead, so the link always shows where it is.
+   * where the map draws it. If no drawn POI matches, as where nearby labels
+   * hide it or Places puts it far from the map's icon, the plugin draws its
+   * own pin at the place instead, so the map always shows where it is.
    */
   private highlightPlace(mapboxId: string, name: string, coordinates: [number, number], centre: boolean, category?: string): void {
     const map = this.map;
@@ -357,7 +358,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       }));
       const found = findDrawnPoi({ mapboxId, name, coordinates }, drawn);
       if (!found) {
-        if (centre) this.mark('select', pinHit(mapboxId, name, coordinates, category));
+        this.mark('select', pinHit(mapboxId, name, coordinates, category));
         return;
       }
       this.mark('select', found.hit);
