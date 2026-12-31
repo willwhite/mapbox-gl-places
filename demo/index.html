@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Places plugin: official Standard</title>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    .demo-panel { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 3;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: calc(100% - 24px); }
+    .demo-group { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, .94);
+      box-shadow: 0 1px 2px rgba(16, 24, 40, .1), 0 4px 12px rgba(16, 24, 40, .12); }
+    .demo-group button { border: 0; border-radius: 7px; padding: 6px 10px; background: none; color: #1d2330;
+      font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
+    .demo-group button:hover { background: #eef0f3; }
+    .demo-group button[aria-pressed="true"] { background: #1d2330; color: #fff; }
+    .demo-group button:focus-visible, .demo-group a:focus-visible { outline: 2px solid #4264fb; outline-offset: 1px; }
+    .demo-group a { border-radius: 7px; padding: 6px 10px; color: #1d2330; text-decoration: none;
+      font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .demo-group a:hover { background: #eef0f3; }
+    .demo-group a[aria-current="page"] { background: #1d2330; color: #fff; }
+    .demo-via { padding: 6px 10px; color: #5f6878; font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .demo-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

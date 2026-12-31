@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Places plugin: UMD build</title>
+  <!--
+    The built plugin loaded the way a page without a bundler would: GL JS from
+    the CDN, then dist/mapbox-places.umd.js, which defines window.MapboxPlaces.
+    Run `npm run build` first; Vite serves dist/ as this demo's public folder.
+  -->
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.js"></script>
+  <script src="/mapbox-places.umd.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #map { position: absolute; inset: 0; }
+    .demo-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <!-- A module script only to read the token from .env; the plugin itself is the UMD global. -->
+  <script type="module">
+    const token = import.meta.env.VITE_MAPBOX_TOKEN;
+    const fail = (message) => {
+      document.getElementById('map').replaceWith(Object.assign(document.createElement('p'), { className: 'demo-error', textContent: message }));
+      throw new Error(message);
+    };
+    if (!window.MapboxPlaces) fail('dist/mapbox-places.umd.js is missing. Run npm run build, then reload.');
+    if (!token || !token.startsWith('pk.') || token.startsWith('pk.your')) fail('Set VITE_MAPBOX_TOKEN in .env to a public pk. token.');
+
+    mapboxgl.accessToken = token;
+    const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', center: [24.93864, 60.16839], zoom: 16.5, hash: true });
+    // No accessToken option: the plugin reads it from the mapboxgl global.
+    const places = new MapboxPlaces.MapboxPlaces();
+    map.addControl(places);
+    Object.assign(window, { map, places });
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+# mapbox-gl-places
+
+A Mapbox GL JS plugin that opens a place card when you click a point of
+interest on [Mapbox Standard](https://docs.mapbox.com/map-styles/standard/guides/).
+The card shows Mapbox Places details: address, phone, website, hours,
+amenities and photos.
+
+> **Unofficial.** This is a personal project, not a Mapbox product, and isn't
+> supported by Mapbox. It's at 0.x: the API may change between minor versions.
+> It uses the Places API, which is in Public Preview.
+
+**It makes billable requests with your access token** on every card open. See
+[Billing and token scopes](#billing-and-token-scopes).
+
+## Use it
+
+```bash
+npm install mapbox-gl-places
+```
+
+```js
+import mapboxgl from 'mapbox-gl';
+import MapboxPlaces from 'mapbox-gl-places';
+
+const map = new mapboxgl.Map({
+  container: 'map',
+  accessToken: 'pk.…',
+  style: 'mapbox://styles/mapbox/standard',
+});
+map.addControl(new MapboxPlaces());
+```
+
+Or without a bundler, after GL JS:
+
+```html
+<script src="https://unpkg.com/mapbox-gl-places@0/dist/mapbox-places.umd.js"></script>
+<script>
+  map.addControl(new MapboxPlaces.MapboxPlaces());
+</script>
+```
+
+The plugin finds the token in this order: the `accessToken` option, the token
+passed to the `Map`, then `window.mapboxgl.accessToken`. A bundled app that
+sets `mapboxgl.accessToken` on the imported module should pass the token to
+the `Map` or the plugin, because the plugin can't see GL JS's module.
+
+### Options
+
+| Option | Default | |
+|---|---|---|
+| `accessToken` | see above | |
+| `importId` | `'basemap'` | The id Standard is imported under. |
+| `search` | `true` | Find POIs that have no `mapbox_id` with Search Box. `{ language: 'fi' }` fixes the search language. `false` turns it off: those POIs get a "No details found" card. |
+| `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
+| `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
+| `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
+| `instantHighlights` | `false` | Experimental. Switch the selected highlight on official Standard in one frame, by pausing GL's label fade during the swap. |
+
+### Events and methods
+
+`places.on(type, listener)`, `off` and `once`, with these events:
+- `open`: `{ place, tile, mapboxId, via }`. `via` is `'tile'`, `'search'`,
+  `'none'` or `'id'`.
+- `close`.
+- `hover`: `{ tile, mapboxId }`.
+- `request`: `{ api, units }`. Fires before every billable request.
+- `error`: `{ api, status, error }`.
+
+There are also these methods:
+- `places.open(mapboxId)` opens a card without a click.
+- `places.close()` closes it.
+- `places.remove()` takes the plugin off the map.
+
+## How it finds the place
+
+- **The tile has a `mapbox_id`.** Official Standard doesn't expose one yet;
+  when a style does, the plugin uses it and makes one Places Details request.
+- **It doesn't.** This is official Standard today. The plugin searches Search
+  Box `/forward` for the POI's name within about 300 m, then picks a match by
+  name, distance and icon. The first search is in English. If that misses, it
+  tries once more in the local languages of the country the results came from.
+  On a match it makes one Details request. In our checks about three POIs in
+  four matched. The rest get a "No details found" card with a "Suggest an
+  edit" link.
+
+On official Standard the `poi` featureset can only hide a POI, so the
+selected POI is shown differently there. The plugin hides it and draws a
+highlighted copy in its own import, using Standard's own icons. Hovering only
+changes the cursor; there's no hover highlight on official Standard. Updating
+the copy relies on a private GL JS call, `map.style.getSource(id, scope)`. If
+that call goes away, the copy updates more slowly.
+
+GL fades labels in and out over 300 ms, so a new copy would fade in. The
+experimental `instantHighlights` option pauses that fade while the copy is
+swapped in or out, so the highlight changes in one frame. It writes GL's
+private `_fadeDuration`, and only does so while the camera is still. The demo
+turns it on; its Highlight switch compares the two.
+
+## Billing and token scopes
+
+The plugin makes billable requests with your token:
+- Places Details on every card open.
+- Search Box on official Standard: one or two requests per open.
+
+The token needs those APIs' scopes. Check the
+[pricing](https://www.mapbox.com/pricing) and the API docs for
+[Places](https://docs.mapbox.com/api/search/details/),
+and [Search Box](https://docs.mapbox.com/api/search/search-box/) before you
+ship it.
+Listen to the `request` event to count requests.
+
+## Develop
+
+```bash
+cp .env.example .env   # set VITE_MAPBOX_TOKEN to a public pk. token
+npm install
+npm run dev            # demo at http://localhost:5173
+```
+
+Never commit a token. The pre-commit hook runs `npm run check:tokens`.
+
+The demo has two pages:
+- `/`: official Standard. Cards come from Search Box, and highlights are
+  copies.
+- `/umd.html`: the built UMD bundle with GL JS from the CDN. Run
+  `npm run build` first.
+
+Other scripts:
+- `npm test`: the token check and unit tests.
+- `npm run typecheck`.
+- `npm run build`: writes `dist/` with the ESM and UMD bundles, the types and
+  `style.css`.
+- `npm run test:types`: type-checks a consumer against `dist/types`.
+- `npm run build:replacement`: regenerates `src/style/replacement.json`, the
+  highlight copy layer, from `vendor/styles/standard.json`.
+- `npm run vendor:style -- <owner>/<style-id> [<name>]`: saves a style
+  snapshot.
+
+## Licence
+
+ISC. See [LICENSE](LICENSE).

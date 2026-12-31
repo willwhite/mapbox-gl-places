@@ -1,0 +1,84 @@
+// Generates src/style/replacement.json: the style fragment the plugin adds as
+// its own import to draw highlighted copies of Standard POIs (hide and
+// and replace, because Standard's `poi` featureset only supports `hide`).
+//
+//   npm run build:replacement
+//
+// It copies production Standard's `poi-label` from the vendored snapshot,
+// feeds it from a GeoJSON source, lets copies overlap, and adds highlight
+// paint keyed on a `state` property. Only the schema entries the layer reads
+// are kept, and the plugin copies their values from the basemap at runtime.
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+type Json = Record<string, any>;
+
+export const SOURCE_ID = 'highlights';
+export const LAYER_ID = 'poi-highlight';
+/** Lets the plugin hear clicks on copies, which aren't in Standard's `poi` featureset. */
+export const FEATURESET_ID = 'copies';
+
+const night = (day: string, dark: string) => ['match', ['config', 'lightPreset'], ['dusk', 'night'], dark, day];
+
+/** Builds the fragment from a Standard style. Pure, so the test can check the committed file. */
+export function buildReplacement(standard: Json): Json {
+  const source = standard.layers?.find((l: Json) => l.id === 'poi-label');
+  if (!source) throw new Error('build-replacement: no poi-label layer in the vendored Standard style');
+  const layer = structuredClone(source);
+  layer.id = LAYER_ID;
+  layer.source = SOURCE_ID;
+  delete layer['source-layer'];
+  delete layer.filter; // the plugin decides what to copy
+  delete layer.minzoom;
+  layer.layout['icon-allow-overlap'] = true;
+  layer.layout['text-allow-overlap'] = true;
+
+  const original = layer.paint ?? {};
+  // Same look as the feature-state highlight a style with ids would draw: dark text
+  // (white at night) and a heavier outline for the selected POI, and a
+  // purple tint for recently viewed places.
+  // The plugin sets `state` as feature-state, so a change of state repaints
+  // without reloading the source; the property is the state when written.
+  const state = ['coalesce', ['feature-state', 'state'], ['get', 'state']];
+  layer.paint = {
+    ...original,
+    'text-color': ['match', state,
+      'select', night('#0b0f19', '#ffffff'),
+      'viewed', night('#6b3fa0', '#d9c2ff'),
+      original['text-color']],
+    'text-halo-width': ['match', state, 'select', 2.2, original['text-halo-width'] ?? 1],
+  };
+
+  const text = JSON.stringify(layer);
+  const configs = [...new Set([...text.matchAll(/\["config","([A-Za-z]+)"/g)].map((m) => m[1]))].sort();
+  const schema: Json = {};
+  for (const key of configs) {
+    if (!standard.schema?.[key]) throw new Error(`build-replacement: poi-label reads config "${key}", which isn't in the schema`);
+    schema[key] = standard.schema[key];
+  }
+
+  return {
+    version: 8,
+    metadata: { 'mapbox:places': { from: standard.id ?? 'standard', modified: standard.modified } },
+    schema,
+    sprite: standard.sprite,
+    glyphs: standard.glyphs,
+    sources: { [SOURCE_ID]: { type: 'geojson', promoteId: 'key', data: { type: 'FeatureCollection', features: [] } } },
+    layers: [layer],
+    featuresets: {
+      [FEATURESET_ID]: { selectors: [{ layer: LAYER_ID, properties: { key: ['get', 'key'] } }] },
+    },
+  };
+}
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const VENDORED = join(root, 'vendor', 'styles', 'standard.json');
+export const OUTPUT = join(root, 'src', 'style', 'replacement.json');
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const standard = JSON.parse(await readFile(VENDORED, 'utf8'));
+  const out = buildReplacement(standard);
+  await writeFile(OUTPUT, JSON.stringify(out, null, 2) + '\n');
+  console.log(`wrote ${OUTPUT} (${Object.keys(out.schema).length} config keys, sprite ${out.sprite})`);
+}

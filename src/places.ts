@@ -1,0 +1,361 @@
+/**
+ * MapboxPlaces: click a POI on Mapbox Standard and get a place card from the
+ * Places API.
+ *
+ *   const places = new MapboxPlaces();
+ *   map.addControl(places);
+ *   places.on('open', (e) => console.log(e.place?.name, e.via));
+ *
+ * Works on official Standard out of the box. When a POI carries `mapbox_id`
+ * (a style that exposes it, or Standard once it ships), the card comes straight
+ * from Places Details. When it doesn't, the plugin finds the place with Search
+ * Box first. Highlights use feature-states when the style exposes ids, and hide
+ * and replace on official Standard. See README.
+ *
+ * Every card open makes billable requests with your access token: see README.
+ */
+import type { IControl, Map as MapboxMap } from 'mapbox-gl';
+import { ApiError, type ApiName } from './api/errors.ts';
+import { PlacesClient } from './api/places-client.ts';
+import { SearchClient } from './api/search-client.ts';
+import { errorBody, loadingBody, noMatchBody, placeBody, type CardContext, type CardTarget } from './card/bodies.ts';
+import { h, ICONS } from './card/dom.ts';
+import { injectStyles } from './card/styles.ts';
+import { Evented } from './evented.ts';
+import { resolveTheme, type ThemeOption } from './logic/theme.ts';
+import { Replacements } from './poi/replacement.ts';
+import { PlaceResolver, type Via } from './poi/resolve.ts';
+import type { PoiHit } from './poi/source.ts';
+import { StandardSource } from './poi/standard-source.ts';
+import type { Place, PoiProperties } from './types.ts';
+
+export interface MapboxPlacesOptions {
+  /** Defaults to the token passed to the Map, then the mapboxgl global (UMD). */
+  accessToken?: string | null;
+  /** The id Standard is imported under. Default 'basemap'. */
+  importId?: string;
+  /**
+   * Find POIs that have no mapbox_id with Search Box. Default true. Pass
+   * `{ language }` to fix the search language instead of guessing it from the
+   * country of the results.
+   */
+  search?: boolean | { language?: string };
+  /** Card colours. 'map' (default) follows Standard's lightPreset: dusk and night are dark. */
+  theme?: ThemeOption;
+  card?: {
+    /** Map width below which the card becomes a bottom sheet. Default 640. */
+    compactBreakpoint?: number;
+    /** [attributeKey, label] pairs shown as chips when true. */
+    attributes?: [string, string][];
+    maxAttributes?: number;
+    /** Replace the card body. Return null to keep the default. */
+    render?: (place: Place, tile: PoiProperties) => HTMLElement | null;
+  };
+  /** Inject the card CSS. Default true; set false and load dist/style.css yourself. */
+  injectCss?: boolean;
+  /**
+   * Experimental. On official Standard, switch highlights in one frame by
+   * pausing GL's label fade while a highlight is swapped in or out. It writes
+   * GL's private `_fadeDuration`, and other labels that are mid-fade at that
+   * moment snap. Default false.
+   */
+  instantHighlights?: boolean;
+}
+
+export type OpenVia = Via | 'id';
+
+export interface MapboxPlacesEvents {
+  [key: string]: unknown;
+  /** A card finished loading. `place` is null when no details were found. */
+  open: { place: Place | null; tile: PoiProperties; mapboxId: string | null; via: OpenVia };
+  close: Record<string, never>;
+  hover: { tile: PoiProperties | null; mapboxId: string | null };
+  /** Fired before every billable request. */
+  request: { api: ApiName; units: number };
+  error: { api?: ApiName; status?: number; error: Error };
+}
+
+const DEFAULT_ATTRIBUTES: [string, string][] = [
+  ['reservations_required', 'Reservations required'],
+  ['feature_outdoor_seating', 'Outdoor seating'],
+  ['service_takeout', 'Takeout'],
+  ['service_delivery', 'Delivery'],
+  ['feature_drive_through', 'Drive-through'],
+  ['accommodation_wheelchair_accessible_entrance', 'Wheelchair-accessible entrance'],
+  ['feature_wi_fi', 'Wi-Fi'],
+];
+
+/** Feature-state keys a style that exposes ids is expected to draw. */
+const STATE_KEYS = { hover: 'highlight', select: 'select' } as const;
+type Kind = keyof typeof STATE_KEYS;
+
+let instances = 0;
+
+const keyOf = (hit: PoiHit) => hit.mapboxId ?? `${hit.properties.name}@${hit.coordinates.join(',')}`;
+
+export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IControl {
+  private options: {
+    accessToken: string | null;
+    importId: string;
+    search: { language?: string } | null;
+    theme: ThemeOption;
+    compactBreakpoint: number;
+    attributes: [string, string][];
+    maxAttributes: number;
+    render: ((place: Place, tile: PoiProperties) => HTMLElement | null) | null;
+    injectCss: boolean;
+    instantHighlights: boolean;
+  };
+  private map: MapboxMap | null = null;
+  private source: StandardSource;
+  private replacements: Replacements;
+  private resolver: PlaceResolver;
+  private ctx: CardContext;
+  private control!: HTMLElement;
+  private el!: HTMLElement;
+  private body!: HTMLElement;
+  private resizeObserver: ResizeObserver | null = null;
+  private hovered: PoiHit | null = null;
+  private selected: PoiHit | null = null;
+  /** The card's current place: mapbox_id, or name@coordinates without one. */
+  private current: string | null = null;
+
+  constructor(options: MapboxPlacesOptions = {}) {
+    super();
+    const search = options.search ?? true;
+    this.options = {
+      accessToken: options.accessToken ?? null,
+      importId: options.importId ?? 'basemap',
+      search: search === false ? null : search === true ? {} : search,
+      theme: options.theme ?? 'map',
+      compactBreakpoint: options.card?.compactBreakpoint ?? 640,
+      attributes: options.card?.attributes ?? DEFAULT_ATTRIBUTES,
+      maxAttributes: options.card?.maxAttributes ?? 4,
+      render: options.card?.render ?? null,
+      injectCss: options.injectCss ?? true,
+      instantHighlights: options.instantHighlights ?? false,
+    };
+    const token = () => this.token();
+    const request = (api: ApiName) => this.fire('request', { api, units: 1 });
+    const places = new PlacesClient({ token, onRequest: () => request('places') });
+    const searchClient = this.options.search ? new SearchClient({ token, onRequest: () => request('search') }) : null;
+    this.resolver = new PlaceResolver({ places, search: searchClient, language: this.options.search?.language });
+    this.source = new StandardSource({ featuresetId: 'poi', importId: this.options.importId });
+    this.replacements = new Replacements({ basemapImportId: this.options.importId, instant: this.options.instantHighlights });
+    this.ctx = {
+      headingId: `mbx-places-name-${++instances}`,
+      attributes: this.options.attributes,
+      maxAttributes: this.options.maxAttributes,
+      token,
+    };
+    this.onKey = this.onKey.bind(this);
+    this.applyTheme = this.applyTheme.bind(this);
+  }
+
+  // ---------- IControl ----------
+
+  onAdd(map: MapboxMap): HTMLElement {
+    this.map = map;
+    if (this.options.injectCss) injectStyles();
+    if (!this.token()) {
+      // Bundled apps set `mapboxgl.accessToken` on GL JS's module, which the
+      // plugin can't see. Every request would fail with a 401.
+      console.warn('MapboxPlaces: no access token found. Pass `accessToken` to MapboxPlaces or to the Map.');
+    }
+
+    const container = map.getContainer();
+    this.body = h('div', { class: 'mbx-poi-body' });
+    const closeBtn = h('button', { type: 'button', class: 'mbx-poi-close', 'aria-label': 'Close place details', onclick: () => this.close() });
+    closeBtn.innerHTML = ICONS.close;
+    this.el = h('section', { class: 'mbx-poi-card', role: 'dialog', 'aria-labelledby': this.ctx.headingId, hidden: true }, closeBtn, this.body);
+    container.appendChild(this.el);
+
+    this.source.attach(map, {
+      enter: (hit) => { this.mark('hover', hit); this.fire('hover', { tile: hit.properties, mapboxId: hit.mapboxId }); },
+      leave: () => { this.mark('hover', null); this.fire('hover', { tile: null, mapboxId: null }); },
+      click: (hit) => void this.openHit(hit),
+      blankClick: () => this.close(),
+    });
+    this.replacements.attach(map, (hit) => void this.openHit(hit));
+
+    document.addEventListener('keydown', this.onKey);
+    map.on('styledata', this.applyTheme); // fires when lightPreset changes
+    this.applyTheme();
+
+    this.resizeObserver = new ResizeObserver(() => {
+      this.el.classList.toggle('is-compact', container.clientWidth < this.options.compactBreakpoint);
+    });
+    this.resizeObserver.observe(container);
+
+    // The control itself has no UI yet; the panel (categories, recent) comes in Phases 3 and 5.
+    this.control = h('div', { class: 'mapboxgl-ctrl mbx-places-ctrl', hidden: true });
+    return this.control;
+  }
+
+  onRemove(): void {
+    const map = this.map;
+    if (!map) return;
+    this.close();
+    this.mark('hover', null);
+    this.replacements.detach();
+    this.source.detach();
+    map.off('styledata', this.applyTheme);
+    document.removeEventListener('keydown', this.onKey);
+    this.resizeObserver?.disconnect();
+    this.el.remove();
+    this.control.remove();
+    this.map = null;
+  }
+
+  // ---------- public API ----------
+
+  /** Same as map.addControl(places). */
+  addTo(map: MapboxMap): this {
+    map.addControl(this);
+    return this;
+  }
+
+  /** Removes the plugin from its map. */
+  remove(): this {
+    this.map?.removeControl(this);
+    return this;
+  }
+
+  /** Opens the card for a Places id, e.g. from a list. No map highlight. */
+  async open(mapboxId: string): Promise<void> {
+    if (!this.map || !mapboxId || mapboxId === this.current) return;
+    this.mark('select', null);
+    this.current = mapboxId;
+    this.show(loadingBody(this.ctx, {}));
+    try {
+      const place = await this.resolver.resolve({ mapboxId, properties: {}, coordinates: [0, 0], feature: null });
+      if (this.current !== mapboxId || !place.place) return;
+      const c = place.place.coordinates;
+      const coordinates: [number, number] | null = c ? [c.longitude, c.latitude] : null;
+      this.render(this.options.render?.(place.place, {}) || placeBody(this.ctx, place.place, {}, { mapboxId, coordinates }));
+      if (coordinates) this.reveal(coordinates);
+      this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
+    } catch (err) {
+      if (this.current === mapboxId) this.render(errorBody(this.ctx, {}, err, { mapboxId, coordinates: null }));
+      this.reportError(err);
+    }
+  }
+
+  close(): void {
+    if (!this.current) return;
+    this.mark('select', null);
+    this.current = null;
+    this.el.hidden = true;
+    this.fire('close', {});
+  }
+
+  // ---------- opening a card from the map ----------
+
+  private async openHit(hit: PoiHit): Promise<void> {
+    const key = keyOf(hit);
+    if (key === this.current) return; // already open: no requests
+    this.mark('select', hit);
+    this.current = key;
+
+    // Show what the tile already knows straight away, then fill in details.
+    this.show(loadingBody(this.ctx, hit.properties));
+    this.reveal(hit.coordinates);
+
+    try {
+      const r = await this.resolver.resolve(hit);
+      if (this.current !== key) return; // user moved on
+      const target: CardTarget = { mapboxId: r.mapboxId, coordinates: hit.coordinates };
+      if (!r.place) {
+        this.render(noMatchBody(this.ctx, hit.properties, target));
+      } else {
+        this.render(this.options.render?.(r.place, hit.properties) || placeBody(this.ctx, r.place, hit.properties, target));
+      }
+      this.reveal(hit.coordinates);
+      this.fire('open', { place: r.place, tile: hit.properties, mapboxId: r.mapboxId, via: r.via });
+    } catch (err) {
+      if (this.current === key) {
+        this.render(errorBody(this.ctx, hit.properties, err, { mapboxId: hit.mapboxId, coordinates: hit.coordinates }));
+      }
+      this.reportError(err);
+    }
+  }
+
+  private reportError(err: unknown): void {
+    const error = err instanceof Error ? err : new Error(String(err));
+    this.fire('error', err instanceof ApiError ? { api: err.api, status: err.status, error } : { error });
+  }
+
+  // ---------- highlight ----------
+
+  /**
+   * Moves the hover or select highlight to `hit`, or clears it. Styles that
+   * expose ids draw feature-states. Official Standard gets hide and replace,
+   * for the selected POI only: swapping copies on every hover was too busy.
+   */
+  private mark(kind: Kind, hit: PoiHit | null): void {
+    const prev = kind === 'hover' ? this.hovered : this.selected;
+    if (prev === hit || (prev && hit && prev.feature === hit.feature)) return;
+    if (kind === 'hover') this.hovered = hit; else this.selected = hit;
+
+    if (prev) this.source.setState(prev, STATE_KEYS[kind], false);
+    if (hit && this.source.stylesExposeIds) {
+      this.source.setState(hit, STATE_KEYS[kind], true);
+      if (kind === 'select') this.replacements.set('select', []);
+      return;
+    }
+    if (kind === 'select') this.replacements.set('select', hit ? [hit] : []);
+  }
+
+  // ---------- card shell ----------
+
+  private token(): string | null | undefined {
+    // GL JS keeps the token it was given in its own module, which a plugin
+    // can't import without bundling a second copy. So: the option, then the
+    // token passed to the Map constructor, then the UMD global.
+    const mapToken = (this.map as unknown as { _requestManager?: { _customAccessToken?: string | null } } | null)
+      ?._requestManager?._customAccessToken;
+    return this.options.accessToken || mapToken || (globalThis as { mapboxgl?: { accessToken?: string } }).mapboxgl?.accessToken;
+  }
+
+  private show(node: HTMLElement): void {
+    this.render(node);
+    this.el.hidden = false;
+  }
+
+  private render(node: HTMLElement): void {
+    this.body.replaceChildren(node);
+    this.el.scrollTop = 0;
+  }
+
+  private applyTheme(): void {
+    const map = this.map;
+    if (!map || !this.el) return;
+    const theme = resolveTheme(this.options.theme, () => map.getConfigProperty(this.options.importId, 'lightPreset'));
+    this.el.classList.toggle('is-dark', theme === 'dark');
+    this.el.classList.toggle('is-light', theme === 'light');
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && this.current) this.close();
+  }
+
+  // Pan only if the card covers the POI.
+  private reveal(coords: [number, number]): void {
+    const map = this.map;
+    if (!map) return;
+    const box = map.getContainer().getBoundingClientRect();
+    const card = this.el.getBoundingClientRect();
+    const p = map.project(coords);
+    const left = card.left - box.left;
+    const top = card.top - box.top;
+    const m = 24;
+    const covered = p.x > left - m && p.x < left + card.width + m && p.y > top - m && p.y < top + card.height + m;
+    if (!covered) return;
+    const compact = this.el.classList.contains('is-compact');
+    const offset: [number, number] = compact ? [0, -card.height / 2] : [card.width / 2 + 12, 0];
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo({ center: coords, offset, duration: reduce ? 0 : 500 });
+  }
+}
+
+export default MapboxPlaces;

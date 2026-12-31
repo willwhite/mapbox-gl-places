@@ -1,0 +1,68 @@
+{
+  "name": "mapbox-gl-places",
+  "version": "0.0.0",
+  "description": "Click a point of interest on a Mapbox Standard map and get a place card with Mapbox Places details.",
+  "license": "ISC",
+  "author": "Will White",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/willwhite/mapbox-gl-places.git"
+  },
+  "bugs": {
+    "url": "https://github.com/willwhite/mapbox-gl-places/issues"
+  },
+  "homepage": "https://github.com/willwhite/mapbox-gl-places#readme",
+  "keywords": [
+    "mapbox",
+    "mapbox-gl",
+    "mapbox-gl-js",
+    "places",
+    "poi",
+    "place-card",
+    "plugin"
+  ],
+  "type": "module",
+  "main": "./dist/mapbox-places.umd.js",
+  "module": "./dist/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/mapbox-places.umd.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite",
+    "test": "npm run check:tokens && vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "check:tokens": "node scripts/check-tokens.ts",
+    "prepare": "simple-git-hooks",
+    "vendor:style": "node --env-file-if-exists=.env scripts/vendor-style.ts",
+    "build": "vite build --config vite.lib.config.ts && tsc -p tsconfig.build.json && node scripts/fix-dts.ts && cp src/card/styles.css dist/style.css",
+    "build:replacement": "node scripts/build-replacement.ts",
+    "test:types": "tsc -p test/types"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npm run check:tokens"
+  },
+  "peerDependencies": {
+    "mapbox-gl": ">=3.23.0 <4"
+  },
+  "devDependencies": {
+    "@mapbox/maki": "^8.2.0",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^24.0.0",
+    "mapbox-gl": "^3.37.1",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}
