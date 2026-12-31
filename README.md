@@ -5,6 +5,9 @@ interest on [Mapbox Standard](https://docs.mapbox.com/map-styles/standard/guides
 The card shows Mapbox Places details: address, phone, website, hours,
 amenities and photos.
 
+**[Try the demo](https://willwhite.github.io/mapbox-gl-places/)** in Helsinki,
+Brussels, Paris, London or New York.
+
 > **Unofficial.** This is a personal project, not a Mapbox product, and isn't
 > supported by Mapbox. It's at 0.x: the API may change between minor versions.
 > It uses the Places API, which is in Public Preview.
@@ -96,6 +99,22 @@ swapped in or out, so the highlight changes in one frame. It writes GL's
 private `_fadeDuration`, and only does so while the camera is still. The demo
 turns it on; its Highlight switch compares the two.
 
+## Limitations
+
+- **Mapbox Standard only.** The plugin listens to Standard's `poi`
+  featureset. On any other style it does nothing and logs one warning.
+- **Not every POI gets details.** Standard's POIs don't carry a Places id yet,
+  so the plugin has to find each one with Search Box. About three in four
+  matched in Helsinki, Brussels and New York. The rest get a "No details
+  found" card with the tile's name and category. Rarely, it can match the
+  wrong place, such as a business inside the one you clicked.
+- **No hover highlight** on official Standard, only the pointer cursor.
+- **Private GL JS internals.** The highlight copy reads a few GL JS internals,
+  each with a fallback. A GL JS release that changes them may make highlights
+  slower or plainer until the plugin catches up. CI tests every change on GL
+  JS 3.23.0 and the latest.
+- **Places API in Public Preview.** Its responses may change without notice.
+
 ## Billing and token scopes
 
 The plugin makes billable requests with your token:
@@ -131,6 +150,9 @@ Other scripts:
 - `npm run build`: writes `dist/` with the ESM and UMD bundles, the types and
   `style.css`.
 - `npm run test:types`: type-checks a consumer against `dist/types`.
+- `npm run build:demo`: builds the library, then the demo as a static site in
+  `site/`. Pushes to `main` publish it to GitHub Pages, with the token in the
+  `MAPBOX_DEMO_TOKEN` repository secret.
 - `npm run check:size`: fails if a built file is over its gzipped budget.
 - `npm run test:e2e`: opens the demo in headless Chromium with Playwright and
   clicks a POI, against the live APIs with the token in `.env`. Run
