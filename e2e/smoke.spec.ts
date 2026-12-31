@@ -98,7 +98,11 @@ test('a link with ?place= opens the card and highlights the POI', async ({ page,
     if (r.url().includes('/search/searchbox/v1/forward')) calls.search++;
     if (r.url().includes('/places/v1/details/retrieve/')) calls.details++;
   });
-  await other.goto(link);
+  // The place overrules the view in the hash: open it zoomed out, about
+  // 750 m west, where the place would be off the map.
+  const url = new URL(link);
+  url.hash = '#14/60.16839/24.925';
+  await other.goto(url.href);
 
   const card = other.getByRole('dialog');
   await expect(card.getByRole('heading')).toContainText(point.name.split(' ')[0], { timeout: 15_000 });
@@ -107,6 +111,13 @@ test('a link with ?place= opens the card and highlights the POI', async ({ page,
     return w.map.queryRenderedFeatures({ target: { featuresetId: 'copies', importId: 'mbx-places-highlight' } } as never).length;
   }), { timeout: 10_000 }).toBe(1);
   expect(calls).toEqual({ search: 0, details: 1 });
+  // The map moved to show it, at the plugin's zoom.
+  const view = await other.evaluate(() => {
+    const m = (window as unknown as DemoWindow).map;
+    return { zoom: m.getZoom(), lng: m.getCenter().lng };
+  });
+  expect(view.zoom).toBe(17);
+  expect(view.lng).toBeGreaterThan(24.935);
 
   // Clicking the highlighted POI doesn't open it again. The original is
   // hidden under its copy, so click where the copy is drawn.

@@ -95,6 +95,9 @@ type Kind = keyof typeof STATE_KEYS;
 
 let instances = 0;
 
+/** Zoom a permalink opens at, centred on its place. */
+const LINK_ZOOM = 17;
+
 const keyOf = (hit: PoiHit) => hit.mapboxId ?? `${hit.properties.name}@${hit.coordinates.join(',')}`;
 
 export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IControl {
@@ -201,7 +204,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     this.control = h('div', { class: 'mapboxgl-ctrl mbx-places-ctrl', hidden: true });
 
     const linked = this.readUrl();
-    if (linked) void this.open(linked);
+    if (linked) void this.openById(linked, true);
     return this.control;
   }
 
@@ -299,6 +302,11 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
    * if the map draws it once the camera settles.
    */
   async open(mapboxId: string): Promise<void> {
+    return this.openById(mapboxId, false);
+  }
+
+  /** `fromLink`: the place sets the view, over the map's own hash. */
+  private async openById(mapboxId: string, fromLink: boolean): Promise<void> {
     if (!this.map || !mapboxId || mapboxId === this.current) return;
     this.mark('select', null);
     this.current = mapboxId;
@@ -310,7 +318,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       const coordinates: [number, number] | null = c ? [c.longitude, c.latitude] : null;
       this.render(this.options.render?.(place.place, {}) || placeBody(this.ctx, place.place, {}, { mapboxId, coordinates }));
       if (coordinates) {
-        this.reveal(coordinates);
+        if (fromLink) this.map?.easeTo({ center: coordinates, zoom: LINK_ZOOM, offset: this.cardOffset(), duration: 0 });
+        else this.reveal(coordinates);
         this.highlightPlace(mapboxId, place.place.name ?? '', coordinates);
       }
       this.fire('open', { place: place.place, tile: {}, mapboxId, via: 'id' });
@@ -460,7 +469,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (e.key === 'Escape' && this.current) this.close();
   }
 
-  // Pan only if the card covers the POI.
+  // Pan only if the card covers the POI, or it's off the map: a card opened
+  // by id, such as from a link made on a wider screen.
   private reveal(coords: [number, number]): void {
     const map = this.map;
     if (!map) return;
@@ -471,11 +481,16 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const top = card.top - box.top;
     const m = 24;
     const covered = p.x > left - m && p.x < left + card.width + m && p.y > top - m && p.y < top + card.height + m;
-    if (!covered) return;
-    const compact = this.el.classList.contains('is-compact');
-    const offset: [number, number] = compact ? [0, -card.height / 2] : [card.width / 2 + 12, 0];
+    const offMap = p.x < m || p.x > box.width - m || p.y < m || p.y > box.height - m;
+    if (!covered && !offMap) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.easeTo({ center: coords, offset, duration: reduce ? 0 : 500 });
+    map.easeTo({ center: coords, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
+  }
+
+  /** Where to centre a place so the open card doesn't cover it. */
+  private cardOffset(): [number, number] {
+    const card = this.el.getBoundingClientRect();
+    return this.el.classList.contains('is-compact') ? [0, -card.height / 2] : [card.width / 2 + 12, 0];
   }
 }
 

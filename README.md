@@ -83,9 +83,11 @@ page's query string, as `?place=<id>`, and removes it when the card closes.
 Pass a string, such as `permalink: 'poi'`, to name the parameter yourself. It
 updates the URL in place, without adding to the browser history.
 
-When the page loads with that parameter, the plugin opens the card and
-highlights the POI once the map has drawn it. Pair it with the map's `hash`
-option and the link keeps the view too:
+When the page loads with that parameter, the plugin opens the card, centres
+the map on the place at zoom 17 beside the card, and highlights the POI. The
+place decides the view, over any position in the map's `hash`, so the link
+shows the place on any screen size. The map's `hash` option still works
+alongside it:
 
 ```js
 const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', hash: true });
