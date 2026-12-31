@@ -5,8 +5,9 @@ interest on [Mapbox Standard](https://docs.mapbox.com/map-styles/standard/guides
 The card shows Mapbox Places details: address, phone, website, hours,
 amenities and photos.
 
-**[Try the demo](https://willwhite.github.io/mapbox-gl-places/)** in Helsinki,
-Brussels, Paris, London or New York.
+It works anywhere Standard shows POIs.
+**[Try the demo](https://willwhite.github.io/mapbox-gl-places/)**: it opens in
+Helsinki, and you can pan anywhere.
 
 > **Unofficial.** This is a personal project, not a Mapbox product, and isn't
 > supported by Mapbox. It's at 0.x: the API may change between minor versions.
@@ -103,9 +104,10 @@ fades in as usual.
 - **Mapbox Standard only.** The plugin listens to Standard's `poi`
   featureset. On any other style it does nothing and logs one warning.
 - **Not every POI gets details.** Standard's POIs don't carry a Places id yet,
-  so the plugin has to find each one with Search Box. About three in four
-  matched in Helsinki, Brussels and New York. The rest get a "No details
-  found" card with the tile's name and category. Rarely, it can match the
+  so the plugin has to find each one with Search Box. In our checks in
+  Helsinki, Brussels and New York, about three in four matched; elsewhere the
+  rate depends on Places coverage there. The rest get a "No details found"
+  card with the tile's name and category. Rarely, it can match the
   wrong place, such as a business inside the one you clicked.
 - **No hover highlight** on official Standard, only the pointer cursor.
 - **Private GL JS internals.** The highlight copy reads a few GL JS internals,
