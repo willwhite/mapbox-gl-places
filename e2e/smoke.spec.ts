@@ -54,11 +54,12 @@ test('clicking a POI opens its card with one Details request', async ({ page }) 
   expect(calls.search).toBeLessThanOrEqual(2);
 
   // The selected POI is drawn as a highlighted copy on official Standard.
-  const copies = await page.evaluate(() => {
+  // GL builds the copy's tile in a worker, so on a slow CI browser it can
+  // land a moment after the card.
+  await expect.poll(() => page.evaluate(() => {
     const w = window as unknown as DemoWindow;
     return w.map.queryRenderedFeatures({ target: { featuresetId: 'copies', importId: 'mbx-places-highlight' } } as never).length;
-  });
-  expect(copies).toBe(1);
+  }), { timeout: 5_000 }).toBe(1);
 
   // Clicking the open place again makes no requests.
   const before = { ...calls };
