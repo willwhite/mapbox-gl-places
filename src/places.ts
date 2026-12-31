@@ -362,10 +362,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
         return;
       }
       this.mark('select', found.hit);
-      if (centre) {
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        map.easeTo({ center: found.hit.coordinates, offset: this.cardOffset(), duration: reduce ? 0 : 300 });
-      }
+      // A snap, like the first move: the link's view is still being set up.
+      if (centre) map.easeTo({ center: found.hit.coordinates, offset: this.cardOffset(), duration: 0 });
       // So clicking the highlighted POI doesn't open the same card again.
       this.current = keyOf(found.hit);
     });
