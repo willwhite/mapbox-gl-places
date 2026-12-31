@@ -487,10 +487,25 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     map.easeTo({ center: coords, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
   }
 
-  /** Where to centre a place so the open card doesn't cover it. */
+  /**
+   * Where to centre a place so the open card doesn't cover it. Above a bottom
+   * sheet, the middle of the space left. Beside the desktop card, the middle
+   * of the map when the card in its corner leaves that clear, otherwise the
+   * middle of the space beside the card.
+   */
   private cardOffset(): [number, number] {
+    const map = this.map;
+    if (!map) return [0, 0];
     const card = this.el.getBoundingClientRect();
-    return this.el.classList.contains('is-compact') ? [0, -card.height / 2] : [card.width / 2 + 12, 0];
+    if (this.el.classList.contains('is-compact')) return [0, -card.height / 2];
+    const box = map.getContainer().getBoundingClientRect();
+    // Room for the POI's icon and label around the centre.
+    const mx = 80;
+    const my = 40;
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    const clear = cx + mx < card.left || cx - mx > card.right || cy + my < card.top || cy - my > card.bottom;
+    return clear ? [0, 0] : [card.width / 2 + 12, 0];
   }
 }
 
