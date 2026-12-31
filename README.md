@@ -58,7 +58,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `theme` | `'map'` | Card colours. `'map'` follows Standard's `lightPreset`. |
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
-| `permalink` | `false` | Keep the open card in the page URL, so a copied link opens it again. See below. |
+| `permalink` | `false` | Keep the open card in the URL fragment, so a copied link opens it again. Needs a named map `hash`. See below. |
 
 ### Events and methods
 
@@ -78,19 +78,23 @@ There are also these methods:
 
 ### Links to a card
 
-With `permalink: true`, the plugin adds the open card's Places id to the
-page's query string, as `?place=<id>`, and removes it when the card closes.
-Pass a string, such as `permalink: 'poi'`, to name the parameter yourself. It
-updates the URL in place, without adding to the browser history.
+It's off by default. With `permalink: true`, the plugin adds the open card's
+Places id to the URL fragment, as `place=<id>`, and removes it when the card
+closes. Pass a string, such as `permalink: 'poi'`, to name the parameter
+yourself. It updates the URL in place, without adding to the browser history.
 
 When the page loads with that parameter, the plugin opens the card, centres
 the map on the place at zoom 17 beside the card, and highlights the POI. The
-place decides the view, over any position in the map's `hash`, so the link
-shows the place on any screen size. The map's `hash` option still works
-alongside it:
+place decides the view, over any position in the map's hash, so the link
+shows the place on any screen size.
+
+The map's `hash` option has to be named to share the fragment, such as
+`hash: 'map'`, which gives URLs like `#map=17/60.17/24.94&place=…`. With
+`hash: true`, GL rewrites the whole fragment whenever the map moves, so
+adding the plugin with `permalink` throws:
 
 ```js
-const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', hash: true });
+const map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', hash: 'map' });
 map.addControl(new MapboxPlaces({ permalink: true }));
 ```
 

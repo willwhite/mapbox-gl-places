@@ -29,7 +29,7 @@ export async function startDemo(basemap: ImportSpecification): Promise<void> {
     style: { version: 8, imports: [basemap], sources: {}, layers: [] },
     center: HELSINKI,
     zoom: 16,
-    hash: true,
+    hash: 'map', // named, so the card's permalink can share the fragment
   });
   map.on('load', () => {
     const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken, permalink: true });

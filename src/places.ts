@@ -59,9 +59,10 @@ export interface MapboxPlacesOptions {
   /** Inject the card CSS. Default true; set false and load dist/style.css yourself. */
   injectCss?: boolean;
   /**
-   * Keep the open card in the page URL, so a copied link opens it again. True
-   * adds `?place=<Places id>` to the query string; a string names the
-   * parameter instead. It sits beside the map's own `hash`. Default false.
+   * Keep the open card in the URL fragment, so a copied link opens it again.
+   * True adds `place=<Places id>`; a string names the parameter instead.
+   * Default false. Throws if the map's `hash` is `true`, which replaces the
+   * whole fragment: give the map's hash a name, such as `hash: 'map'`.
    */
   permalink?: boolean | string;
 }
@@ -170,6 +171,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
   // ---------- IControl ----------
 
   onAdd(map: MapboxMap): HTMLElement {
+    this.checkHash(map);
     this.map = map;
     if (this.options.injectCss) injectStyles();
     if (!this.token()) {
@@ -366,22 +368,57 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
 
   // ---------- permalink ----------
 
-  /** The Places id in the URL, if permalink is on and it looks like one. */
+  /**
+   * The card's id shares the URL fragment with the map's hash, which only
+   * works when that hash is named (`#map=17/60.17/24.94&place=…`). An unnamed
+   * hash rewrites the whole fragment whenever the map moves, and can't read
+   * its position with another parameter there. GL keeps the hash as the
+   * private `map._hash`; if that's gone, there's nothing to check.
+   */
+  private checkHash(map: MapboxMap): void {
+    const name = this.options.permalink;
+    if (!name) return;
+    const hash = (map as unknown as { _hash?: { _hashName?: string } })._hash;
+    if (!hash) return;
+    if (!hash._hashName) {
+      throw new Error("MapboxPlaces: permalink can't share the URL fragment with the map's `hash: true`. Name the map's hash instead, such as `hash: 'map'`.");
+    }
+    if (hash._hashName === encodeURIComponent(name)) {
+      throw new Error(`MapboxPlaces: permalink and the map's hash both use '${name}'. Give one of them another name.`);
+    }
+  }
+
+  /** The fragment as key=value parts, the format GL's named hash writes. */
+  private static fragment(): [string, string][] {
+    return location.hash.slice(1).split('&').filter(Boolean).map((part) => {
+      const i = part.indexOf('=');
+      return i < 0 ? [part, ''] : [part.slice(0, i), part.slice(i + 1)];
+    });
+  }
+
+  /** The Places id in the URL fragment, if permalink is on and it looks like one. */
   private readUrl(): string | null {
     const name = this.options.permalink;
     if (!name) return null;
-    const id = new URLSearchParams(location.search).get(name);
-    return id && isPlacesId(id) ? id : null;
+    const part = MapboxPlaces.fragment().find(([key]) => key === encodeURIComponent(name));
+    if (!part) return null;
+    const id = decodeURIComponent(part[1]);
+    return isPlacesId(id) ? id : null;
   }
 
-  /** Writes or removes the card's id, without adding a history entry. */
+  /**
+   * Writes or removes the card's id in the fragment, keeping its other parts
+   * (the map's hash), without adding a history entry.
+   */
   private writeUrl(mapboxId: string | null): void {
     const name = this.options.permalink;
     if (!name) return;
-    const url = new URL(location.href);
-    if (mapboxId) url.searchParams.set(name, mapboxId);
-    else url.searchParams.delete(name);
-    if (url.href !== location.href) history.replaceState(history.state, '', url.href);
+    const key = encodeURIComponent(name);
+    const parts = MapboxPlaces.fragment().filter(([k]) => k !== key);
+    if (mapboxId) parts.push([key, encodeURIComponent(mapboxId)]);
+    const fragment = parts.map(([k, v]) => (v ? `${k}=${v}` : k)).join('&');
+    const href = location.href.replace(/#.*$/, '') + (fragment ? `#${fragment}` : '');
+    if (href !== location.href) history.replaceState(history.state, '', href);
   }
 
   // ---------- opening a card from the map ----------
