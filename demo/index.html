@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Places plugin: official Standard</title>
+  <title>mapbox-gl-places demo</title>
   <style>
     html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2330; }
     body { display: grid; grid-template-columns: 400px 1fr; }
@@ -34,12 +34,11 @@
     .demo-row { display: grid; gap: 4px; margin: 0 0 12px; }
     .demo-label { font-size: 12px; color: #5f6878; }
     .demo-group { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: #f4f5f7; width: fit-content; max-width: 100%; }
-    .demo-group button, .demo-group a { border: 0; border-radius: 7px; padding: 6px 10px; background: none; color: #1d2330;
+    .demo-group button { border: 0; border-radius: 7px; padding: 6px 10px; background: none; color: #1d2330;
       font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor: pointer; text-decoration: none; }
-    .demo-group button:hover, .demo-group a:hover { background: #e6e8ec; }
-    .demo-group button[aria-pressed="true"], .demo-group a[aria-current="page"] { background: #1d2330; color: #fff; }
+    .demo-group button:hover { background: #e6e8ec; }
+    .demo-group button[aria-pressed="true"] { background: #1d2330; color: #fff; }
     .demo-side button:focus-visible, .demo-side a:focus-visible, .demo-open:focus-visible { outline: 2px solid #4264fb; outline-offset: 1px; }
-    .demo-via { padding: 6px 10px; color: #5f6878; font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     .demo-error { grid-column: 1 / -1; display: grid; place-items: center; padding: 24px; text-align: center; }
 
     /* Phones: full-screen map; the panel opens over it from an About button. */
