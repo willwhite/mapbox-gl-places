@@ -66,18 +66,12 @@ export class Replacements {
   private writtenKeys: string | null = null;
   /** Copies waiting for our import's source to exist. */
   private pending: GeoJSON.FeatureCollection | null = null;
-  /**
-   * Swap copies with GL's label fade paused, so highlights switch in one
-   * frame. Experimental: it writes GL's private `_fadeDuration`.
-   */
-  readonly instant: boolean;
   /** While the fade is paused: the map's own value and how to stop waiting. */
   private fadeHold: { saved: number; stop: () => void } | null = null;
 
-  constructor(options: { basemapImportId: string; importId?: string; instant?: boolean }) {
+  constructor(options: { basemapImportId: string; importId?: string }) {
     this.basemapImportId = options.basemapImportId;
     this.importId = options.importId ?? 'mbx-places-highlight';
-    this.instant = options.instant ?? false;
     this.onStyleLoad = this.onStyleLoad.bind(this);
     this.mirrorConfig = this.mirrorConfig.bind(this);
     this.onStyleData = this.onStyleData.bind(this);
@@ -234,10 +228,11 @@ export class Replacements {
 
     const gone = [...this.hidden.keys()].filter((k) => !top.has(k));
     const added = [...top.keys()].filter((k) => !this.hidden.has(k));
-    // Instant mode: pause the fade around the swap, so the copy and the POI
-    // under it change in the same frame and no waiting is needed. Not while
-    // the camera moves: GL is fading other labels then, and they'd pop.
-    const instant = this.instant && (gone.length > 0 || added.length > 0) && !map.isMoving() && this.holdFade();
+    // Pause GL's label fade around the swap (its private `_fadeDuration`), so
+    // the copy and the POI under it change in the same frame. Not while the
+    // camera moves: GL is fading other labels then, and they'd pop. Then, or
+    // if GL lacks the field, the copy fades in over GL's usual fade.
+    const instant = (gone.length > 0 || added.length > 0) && !map.isMoving() && this.holdFade();
     const fade = instant ? 0 : this.fadeDuration();
 
     // A POI that lost its highlight: show it again now. Standard re-places it

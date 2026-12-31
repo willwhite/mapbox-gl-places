@@ -57,13 +57,6 @@ export interface MapboxPlacesOptions {
   };
   /** Inject the card CSS. Default true; set false and load dist/style.css yourself. */
   injectCss?: boolean;
-  /**
-   * Experimental. On official Standard, switch highlights in one frame by
-   * pausing GL's label fade while a highlight is swapped in or out. It writes
-   * GL's private `_fadeDuration`, and other labels that are mid-fade at that
-   * moment snap. Default false.
-   */
-  instantHighlights?: boolean;
 }
 
 export type OpenVia = Via | 'id';
@@ -108,7 +101,6 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     maxAttributes: number;
     render: ((place: Place, tile: PoiProperties) => HTMLElement | null) | null;
     injectCss: boolean;
-    instantHighlights: boolean;
   };
   private map: MapboxMap | null = null;
   private source: StandardSource | null = null;
@@ -141,7 +133,6 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       maxAttributes: options.card?.maxAttributes ?? 4,
       render: options.card?.render ?? null,
       injectCss: options.injectCss ?? true,
-      instantHighlights: options.instantHighlights ?? false,
     };
     const token = () => this.token();
     const request = (api: ApiName) => this.fire('request', { api, units: 1 });
@@ -228,7 +219,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       click: (hit) => void this.openHit(hit),
       blankClick: () => this.close(),
     });
-    this.replacements = new Replacements({ basemapImportId: importId, instant: this.options.instantHighlights });
+    this.replacements = new Replacements({ basemapImportId: importId });
     this.replacements.attach(map, (hit) => void this.openHit(hit));
   }
 
