@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test # token check and unit tests
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:types
+      - run: npm run check:size
+
+  smoke:
+    # Clicks a POI in a real browser against the live APIs, on the oldest
+    # GL JS the package supports and the newest. Needs the MAPBOX_TOKEN
+    # secret (a public pk. token), so it's skipped where secrets aren't
+    # available, such as pull requests from forks.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mapbox-gl: ['3.23.0', 'latest']
+    env:
+      VITE_MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.VITE_MAPBOX_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.VITE_MAPBOX_TOKEN != ''
+        with:
+          node-version: 24
+          cache: npm
+      - if: env.VITE_MAPBOX_TOKEN != ''
+        run: npm ci
+      - if: env.VITE_MAPBOX_TOKEN != ''
+        run: npm install --no-save mapbox-gl@${{ matrix.mapbox-gl }}
+      - if: env.VITE_MAPBOX_TOKEN != ''
+        run: npx playwright install --with-deps chromium
+      - if: env.VITE_MAPBOX_TOKEN != ''
+        run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.mapbox-gl }}
+          path: test-results/
+          retention-days: 7
+      - if: env.VITE_MAPBOX_TOKEN == ''
+        run: echo "::notice::No MAPBOX_TOKEN secret, so the browser smoke test was skipped."

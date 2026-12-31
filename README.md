@@ -131,6 +131,11 @@ Other scripts:
 - `npm run build`: writes `dist/` with the ESM and UMD bundles, the types and
   `style.css`.
 - `npm run test:types`: type-checks a consumer against `dist/types`.
+- `npm run check:size`: fails if a built file is over its gzipped budget.
+- `npm run test:e2e`: opens the demo in headless Chromium with Playwright and
+  clicks a POI, against the live APIs with the token in `.env`. Run
+  `npx playwright install chromium` once first. CI runs it on GL JS 3.23.0 and
+  the latest, with the token in the `MAPBOX_TOKEN` repository secret.
 - `npm run build:replacement`: regenerates `src/style/replacement.json`, the
   highlight copy layer, from `vendor/styles/standard.json`.
 - `npm run vendor:style -- <owner>/<style-id> [<name>]`: saves a style
