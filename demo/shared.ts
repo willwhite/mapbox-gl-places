@@ -2,6 +2,7 @@
 import mapboxgl, { type ImportSpecification } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import MapboxPlaces, { type MapboxPlacesEvents } from '../src/index.ts';
+import { aboutPanel } from './about.ts';
 
 const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 
@@ -35,6 +36,7 @@ const VIA: Record<MapboxPlacesEvents['open']['via'], string> = {
 
 export async function startDemo(page: string, basemap: ImportSpecification): Promise<void> {
   mapboxgl.accessToken = demoToken();
+  const slot = aboutPanel();
   const map = new mapboxgl.Map({
     container: 'map',
     style: { version: 8, imports: [basemap], sources: {}, layers: [] },
@@ -45,7 +47,7 @@ export async function startDemo(page: string, basemap: ImportSpecification): Pro
   map.on('load', () => {
     const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken });
     map.addControl(places);
-    document.body.append(controls(map, places, page));
+    slot.append(controls(map, places, page));
     Object.assign(window, { places, map }); // handy for poking at in the console
   });
 }
@@ -55,13 +57,21 @@ function controls(map: mapboxgl.Map, places: MapboxPlaces, page: string): HTMLEl
   panel.className = 'demo-panel';
   panel.setAttribute('aria-label', 'Demo controls');
 
+  // A labelled row of buttons. Returns the row; the buttons go in its group.
   const group = (label: string, children: HTMLElement[]) => {
     const g = document.createElement('div');
     g.className = 'demo-group';
     g.setAttribute('role', 'group');
     g.setAttribute('aria-label', label);
     g.append(...children);
-    return g;
+    const name = document.createElement('span');
+    name.className = 'demo-label';
+    name.textContent = label;
+    name.setAttribute('aria-hidden', 'true');
+    const row = document.createElement('div');
+    row.className = 'demo-row';
+    row.append(name, g);
+    return row;
   };
   const button = (text: string, onclick: () => void, pressed?: boolean) => {
     const b = document.createElement('button');
@@ -78,8 +88,8 @@ function controls(map: mapboxgl.Map, places: MapboxPlaces, page: string): HTMLEl
     if (current) a.setAttribute('aria-current', 'page');
     return a;
   };
-  const pressOnly = (g: HTMLElement, on: HTMLElement) =>
-    g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === on)));
+  const pressOnly = (row: HTMLElement, on: HTMLElement) =>
+    row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === on)));
 
   const pages = group('Style', PAGES.map(([name, href]) => link(name, href, name === page)));
   const locations = group('Location', LOCATIONS.map(([name, center]) =>
@@ -92,7 +102,7 @@ function controls(map: mapboxgl.Map, places: MapboxPlaces, page: string): HTMLEl
       map.setConfigProperty('basemap', 'lightPreset', preset);
       pressOnly(presets, b);
     }, preset === current);
-    presets.append(b);
+    presets.querySelector('.demo-group')!.append(b);
   }
 
   // Demo only: how the last card found its place.
