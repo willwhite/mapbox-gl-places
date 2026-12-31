@@ -138,4 +138,7 @@ Other scripts:
 
 ## Licence
 
-ISC. See [LICENSE](LICENSE).
+ISC for this project's code. See [LICENSE](LICENSE). The Mapbox Standard
+style snapshot in `vendor/styles/`, and the layer generated from it in
+`src/style/replacement.json`, belong to Mapbox and aren't covered by that
+licence.

@@ -4,6 +4,9 @@ Unmodified snapshots of Mapbox styles, saved with
 `npm run vendor:style -- <owner>/<style-id> [<name>]`. Don't edit these files, so
 re-vendoring gives a clean diff.
 
+These snapshots belong to Mapbox. They're here so the build can generate the
+highlight layer, and aren't covered by this project's ISC licence.
+
 ## standard.json
 
 - **Source:** `mapbox://styles/mapbox/standard`, production Standard.
