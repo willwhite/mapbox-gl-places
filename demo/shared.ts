@@ -32,7 +32,7 @@ export async function startDemo(basemap: ImportSpecification): Promise<void> {
     hash: 'map', // named, so the card's permalink can share the fragment
   });
   map.on('load', () => {
-    const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken, permalink: true });
+    const places = new MapboxPlaces({ accessToken: mapboxgl.accessToken, permalink: true, miniMap: true });
     map.addControl(places);
     slot.append(controls(map));
     Object.assign(window, { places, map }); // handy for poking at in the console

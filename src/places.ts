@@ -20,6 +20,7 @@ import { PlacesClient } from './api/places-client.ts';
 import { SearchClient } from './api/search-client.ts';
 import { errorBody, loadingBody, noMatchBody, placeBody, type CardContext, type CardTarget } from './card/bodies.ts';
 import { h, ICONS } from './card/dom.ts';
+import { MiniMap } from './card/mini-map.ts';
 import { injectStyles } from './card/styles.ts';
 import { Evented } from './evented.ts';
 import { findDrawnPoi, isPlacesId } from './logic/match.ts';
@@ -65,6 +66,13 @@ export interface MapboxPlacesOptions {
    * whole fragment: give the map's hash a name, such as `hash: 'map'`.
    */
   permalink?: boolean | string;
+  /**
+   * Show a small pitched map in the card, with the place's building selected,
+   * a pin on the place, and its walking and driving access points. Default
+   * false. It's one extra GL map, reused for every card, whose tiles count as
+   * map loads on the token. It's left out of the bottom sheet on small maps.
+   */
+  miniMap?: boolean;
 }
 
 export type OpenVia = Via | 'id';
@@ -113,6 +121,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     render: ((place: Place, tile: PoiProperties) => HTMLElement | null) | null;
     injectCss: boolean;
     permalink: string | null;
+    miniMap: boolean;
   };
   private map: MapboxMap | null = null;
   private source: StandardSource | null = null;
@@ -127,6 +136,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
   private el!: HTMLElement;
   private body!: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private miniMap: MiniMap | null = null;
   private hovered: PoiHit | null = null;
   private selected: PoiHit | null = null;
   /** The card's current place: mapbox_id, or name@coordinates without one. */
@@ -146,6 +156,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       render: options.card?.render ?? null,
       injectCss: options.injectCss ?? true,
       permalink: options.permalink === true ? 'place' : options.permalink || null,
+      miniMap: options.miniMap ?? false,
     };
     const token = () => this.token();
     const request = (api: ApiName) => this.fire('request', { api, units: 1 });
@@ -158,6 +169,10 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
       attributes: this.options.attributes,
       maxAttributes: this.options.maxAttributes,
       token,
+      // Not in the bottom sheet: there's no room for it beside the details.
+      miniMap: this.options.miniMap
+        ? (place) => (this.el.classList.contains('is-compact') ? null : this.miniMap?.show(place) ?? null)
+        : null,
     };
     this.onKey = this.onKey.bind(this);
     this.applyTheme = this.applyTheme.bind(this);
@@ -186,6 +201,15 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     closeBtn.innerHTML = ICONS.close;
     this.el = h('section', { class: 'mbx-poi-card', role: 'dialog', 'aria-labelledby': this.ctx.headingId, hidden: true }, closeBtn, this.body);
     container.appendChild(this.el);
+    if (this.options.miniMap) {
+      this.miniMap = new MiniMap({
+        // The main map's own constructor, so the plugin doesn't bundle GL JS.
+        MapCtor: map.constructor as ConstructorParameters<typeof MiniMap>[0]['MapCtor'],
+        token: () => this.token(),
+        preset: () => map.getConfigProperty(this.importId, 'lightPreset'),
+        onSelect: (place) => this.centre(place),
+      });
+    }
 
     if (!this.options.importId) {
       if (map.isStyleLoaded()) this.importId = this.findImport() ?? this.importId;
@@ -220,6 +244,8 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     map.off('styledata', this.applyTheme);
     document.removeEventListener('keydown', this.onKey);
     this.resizeObserver?.disconnect();
+    this.miniMap?.remove();
+    this.miniMap = null;
     this.el.remove();
     this.control.remove();
     this.map = null;
@@ -510,6 +536,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     const theme = resolveTheme(this.options.theme, () => map.getConfigProperty(this.importId, 'lightPreset'));
     this.el.classList.toggle('is-dark', theme === 'dark');
     this.el.classList.toggle('is-light', theme === 'light');
+    this.miniMap?.setPreset();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -532,6 +559,18 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (!covered && !offMap) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.easeTo({ center: coords, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
+  }
+
+  /**
+   * Centres the main map on the open card's place, beside the card. The
+   * drawn POI's position when there is one: Places' coordinates can be
+   * 10–20 m from where the map draws it.
+   */
+  private centre(place: [number, number]): void {
+    const map = this.map;
+    if (!map) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo({ center: this.selected?.coordinates ?? place, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
   }
 
   /**
