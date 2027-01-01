@@ -6,8 +6,9 @@ The card shows Mapbox Places details: address, phone, website, hours,
 amenities and photos.
 
 It works anywhere Standard shows POIs.
-**[Try the demo](https://willwhite.github.io/mapbox-gl-places/)**: it opens in
-Helsinki, and you can pan anywhere.
+**[Try the demo](https://willwhite.github.io/mapbox-gl-places/)**: it opens
+near you, found from your IP address by Search Box, or in Helsinki if that
+fails.
 
 > **Unofficial.** This is a personal project, not a Mapbox product, and isn't
 > supported by Mapbox. It's at 0.x: the API may change between minor versions.
