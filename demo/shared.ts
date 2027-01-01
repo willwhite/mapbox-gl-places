@@ -19,6 +19,7 @@ export function demoToken(): string {
 }
 
 const HELSINKI: [number, number] = [24.93864, 60.16839];
+const NEAR_YOU_TIMEOUT = 1500;
 const PRESETS = ['dawn', 'day', 'dusk', 'night'] as const;
 
 export async function startDemo(basemap: ImportSpecification): Promise<void> {
@@ -27,7 +28,7 @@ export async function startDemo(basemap: ImportSpecification): Promise<void> {
   const map = new mapboxgl.Map({
     container: 'map',
     style: { version: 8, imports: [basemap], sources: {}, layers: [] },
-    center: HELSINKI,
+    center: (await nearYou(mapboxgl.accessToken)) ?? HELSINKI,
     zoom: 16,
     hash: 'map', // named, so the card's permalink can share the fragment
   });
@@ -37,6 +38,28 @@ export async function startDemo(basemap: ImportSpecification): Promise<void> {
     slot.append(controls(map));
     Object.assign(window, { places, map }); // handy for poking at in the console
   });
+}
+
+/**
+ * Somewhere with places near the visitor, so the demo opens on their own city.
+ * Search Box locates them by their IP address (`proximity=ip`): the nearest
+ * cafe stands in for where they are, and no other service sees the visitor.
+ * Skipped when the link has its own view or place, and gives up quietly (the
+ * demo opens in Helsinki) if the request fails or takes too long.
+ */
+async function nearYou(accessToken: string): Promise<[number, number] | null> {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('map') || hash.has('place')) return null;
+  const url = new URL('https://api.mapbox.com/search/searchbox/v1/category/cafe');
+  url.search = new URLSearchParams({ proximity: 'ip', limit: '1', access_token: accessToken }).toString();
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(NEAR_YOU_TIMEOUT) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] } }[] };
+    return body.features?.[0]?.geometry?.coordinates ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function controls(map: mapboxgl.Map): HTMLElement {
