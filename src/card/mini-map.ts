@@ -62,6 +62,8 @@ export interface MiniMapOptions {
   token: () => string | null | undefined;
   /** The main map's lightPreset, so the mini map matches it. */
   preset: () => unknown;
+  /** Clicking the mini map, or Enter or Space on it: the card's place. */
+  onSelect: (place: LngLat) => void;
 }
 
 const IMPORT_ID = 'basemap';
@@ -84,7 +86,18 @@ export class MiniMap {
     this.markers = h('div', { class: 'mbx-poi-mm-markers' });
     this.legend = h('ul', { class: 'mbx-poi-mm-legend' });
     this.wrap = h('figure', { class: 'mbx-poi-minimap' },
-      h('div', { class: 'mbx-poi-mm-frame', role: 'img', 'aria-label': 'Map of the place and its building' }, this.canvas, this.markers),
+      h('div', {
+        class: 'mbx-poi-mm-frame', role: 'button', tabindex: 0, 'aria-label': 'Show this place on the map',
+        onclick: (e: MouseEvent) => {
+          // The mini map's own attribution and logo keep their clicks.
+          if (!(e.target as Element).closest?.('.mapboxgl-ctrl')) this.select();
+        },
+        onkeydown: (e: KeyboardEvent) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          this.select();
+        },
+      }, this.canvas, this.markers),
       this.legend,
     );
     this.position = this.position.bind(this);
@@ -114,6 +127,10 @@ export class MiniMap {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => this.update());
     return this.wrap;
+  }
+
+  private select(): void {
+    if (this.points) this.options.onSelect(this.points.place);
   }
 
   /** Follows the main map's lightPreset. */

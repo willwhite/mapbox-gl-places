@@ -106,9 +106,9 @@ A card with no details found has no Places id, so it isn't kept in the URL.
 
 ### Mini map
 
-With `miniMap: true`, the card shows a small pitched Standard map between the
-opening status and the photos. It uses the main map's light preset, so it
-matches. On it:
+With `miniMap: true`, the card shows a small pitched Standard map at its
+bottom, below the busyness chart and amenities. It uses the main map's light
+preset, so it matches. On it:
 
 - **The building** is in Standard's selected colour. The plugin gives the
   building `select` in Standard's `buildings` featureset, by the
@@ -117,6 +117,9 @@ matches. On it:
 - **A door** marks the entrance, the `walking` routable point, and **a car**
   the `driving` one. A point the response doesn't have is left out. The key
   under the map calls them "Entrance" and "Driving access".
+
+Clicking the mini map, or pressing Enter or Space on it, centres the main map
+on the POI beside the card. The mini map itself doesn't pan or zoom.
 
 It makes no extra Places requests: everything comes from the Details response
 the card already fetches. It is one more GL map, made the first time a card

@@ -207,6 +207,7 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
         MapCtor: map.constructor as ConstructorParameters<typeof MiniMap>[0]['MapCtor'],
         token: () => this.token(),
         preset: () => map.getConfigProperty(this.importId, 'lightPreset'),
+        onSelect: (place) => this.centre(place),
       });
     }
 
@@ -558,6 +559,18 @@ export class MapboxPlaces extends Evented<MapboxPlacesEvents> implements IContro
     if (!covered && !offMap) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.easeTo({ center: coords, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
+  }
+
+  /**
+   * Centres the main map on the open card's place, beside the card. The
+   * drawn POI's position when there is one: Places' coordinates can be
+   * 10–20 m from where the map draws it.
+   */
+  private centre(place: [number, number]): void {
+    const map = this.map;
+    if (!map) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo({ center: this.selected?.coordinates ?? place, offset: this.cardOffset(), duration: reduce ? 0 : 500 });
   }
 
   /**

@@ -123,12 +123,12 @@ export function placeBody(ctx: CardContext, place: Place, props: PoiProperties, 
   return h('div', { class: 'mbx-poi-content' },
     header(ctx, name, subtitle),
     status,
-    ctx.miniMap?.(place) ?? null,
     photoStrip,
     rows.length ? h('ul', { class: 'mbx-poi-rows' }, rows) : null,
     week ? hoursTable(week, now.day) : null,
     busyness(place.telemetry, now),
     chips.length ? h('ul', { class: 'mbx-poi-chips', 'aria-label': 'Amenities' }, chips) : null,
+    ctx.miniMap?.(place) ?? null,
     footer(ctx, name, target, true),
   );
 }
