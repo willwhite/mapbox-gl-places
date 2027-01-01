@@ -59,7 +59,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
 | `permalink` | `false` | Keep the open card in the URL fragment, so a copied link opens it again. Needs a named map `hash`. See below. |
-| `miniMap` | `false` | Show a small 3D map in the card with the place's building, its walking access point and its driving access point. See below. |
+| `miniMap` | `false` | Show a small 3D map in the card with the place's building, its entrance and its driving access point. See below. |
 
 ### Events and methods
 
@@ -114,11 +114,9 @@ matches. On it:
   building `select` in Standard's `buildings` featureset, by the
   `building.mapbox_standard_id` in the Details response, so no footprint
   request is needed. It works on official Standard.
-- **A pin** marks the place.
-- **A door** marks the `walking` routable point, and **a car** the `driving`
-  one. A point the response doesn't have is left out. The key under the map
-  calls them "Walking access" and "Driving access", not entrances: Places
-  doesn't say the walking point is a door.
+- **A door** marks the entrance, the `walking` routable point, and **a car**
+  the `driving` one. A point the response doesn't have is left out. The key
+  under the map calls them "Entrance" and "Driving access".
 
 It makes no extra Places requests: everything comes from the Details response
 the card already fetches. It is one more GL map, made the first time a card

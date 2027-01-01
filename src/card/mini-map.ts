@@ -1,5 +1,5 @@
 // The card's mini map: a small pitched Standard map with the place's building
-// selected, a pin on the place, and its walking and driving access points.
+// selected and its walking and driving access points.
 // Everything comes from the Details response the card already has. One GL map
 // is made on first use and moved into each card after that, so the page never
 // holds more than one extra WebGL context.
@@ -38,15 +38,14 @@ export function miniMapPoints(place: Place): MiniMapPoints | null {
 }
 
 const SVG = {
-  pin: '<svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C6 1 1.5 5.5 1.5 11.3 1.5 19 12 31 12 31s10.5-12 10.5-19.7C22.5 5.5 18 1 12 1Z"/><circle cx="12" cy="11.5" r="4" fill="#fff"/></svg>',
   walking: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h8v13h1.5V16h-11v-1.5H4v-13Zm1.5 1.5v11.5h5V3h-5Zm3.3 5.2a.8.8 0 1 1 1.6 0 .8.8 0 0 1-1.6 0Z"/></svg>',
   driving: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 3h7.2l1.6 4H14a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-.5v1a1 1 0 0 1-2 0v-1h-7v1a1 1 0 0 1-2 0v-1H2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.8l1.6-4Zm1 1.5L4.4 7h7.2l-1-2.5H5.4ZM4 8.7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>',
 };
 
-const LABELS = { walking: 'Walking access', driving: 'Driving access' } as const;
+const LABELS = { walking: 'Entrance', driving: 'Driving access' } as const;
 
-function marker(kind: 'pin' | 'walking' | 'driving'): HTMLElement {
-  const el = h('span', { class: `mbx-poi-mm-marker is-${kind}`, title: kind === 'pin' ? null : LABELS[kind] });
+function marker(kind: 'walking' | 'driving'): HTMLElement {
+  const el = h('span', { class: `mbx-poi-mm-marker is-${kind}`, title: LABELS[kind] });
   el.innerHTML = SVG[kind]; // static SVG strings only
   return el;
 }
@@ -101,11 +100,10 @@ export class MiniMap {
     if (!points) return null;
     this.points = points;
 
-    this.placed = [[marker('pin'), points.place]];
+    this.placed = [];
     if (points.walking) this.placed.push([marker('walking'), points.walking]);
     if (points.driving) this.placed.push([marker('driving'), points.driving]);
-    // The pin goes last so it's drawn on top.
-    this.markers.replaceChildren(...this.placed.slice(1).map(([el]) => el), this.placed[0][0]);
+    this.markers.replaceChildren(...this.placed.map(([el]) => el));
     this.legend.replaceChildren(
       ...(points.walking ? [legendItem('walking')] : []),
       ...(points.driving ? [legendItem('driving')] : []),
@@ -154,7 +152,7 @@ export class MiniMap {
             url: 'mapbox://styles/mapbox/standard',
             config: {
               ...(typeof preset === 'string' ? { lightPreset: preset } : {}),
-              // The card already names the place, and the pin marks it.
+              // The card already names the place, and the building marks it.
               showPointOfInterestLabels: false,
               showTransitLabels: false,
             },
