@@ -119,7 +119,8 @@ preset, so it matches. On it:
   under the map calls them "Entrance" and "Driving access".
 
 Clicking the mini map, or pressing Enter or Space on it, centres the main map
-on the POI beside the card. The mini map itself doesn't pan or zoom.
+on the POI beside the card. The mini map itself doesn't pan or zoom. It has
+no attribution or logo of its own: the main map beside it shows them.
 
 It makes no extra Places requests: everything comes from the Details response
 the card already fetches. It is one more GL map, made the first time a card

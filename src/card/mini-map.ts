@@ -88,10 +88,7 @@ export class MiniMap {
     this.wrap = h('figure', { class: 'mbx-poi-minimap' },
       h('div', {
         class: 'mbx-poi-mm-frame', role: 'button', tabindex: 0, 'aria-label': 'Show this place on the map',
-        onclick: (e: MouseEvent) => {
-          // The mini map's own attribution and logo keep their clicks.
-          if (!(e.target as Element).closest?.('.mapboxgl-ctrl')) this.select();
-        },
+        onclick: () => this.select(),
         onkeydown: (e: KeyboardEvent) => {
           if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
           e.preventDefault();
@@ -178,6 +175,8 @@ export class MiniMap {
           layers: [],
         },
         interactive: false,
+        // The main map beside it carries the attribution and the logo.
+        attributionControl: false,
         pitch: 55,
         bearing: -17,
         center: points.place,
