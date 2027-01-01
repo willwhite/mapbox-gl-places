@@ -50,12 +50,6 @@ function marker(kind: 'walking' | 'driving'): HTMLElement {
   return el;
 }
 
-function legendItem(kind: 'walking' | 'driving'): HTMLElement {
-  const icon = h('span', { class: `mbx-poi-mm-key is-${kind}` });
-  icon.innerHTML = SVG[kind];
-  return h('li', null, icon, LABELS[kind]);
-}
-
 export interface MiniMapOptions {
   /** The Map constructor: the main map's own, so the plugin doesn't bundle GL JS. */
   MapCtor: new (options: MapOptions) => MapboxMap;
@@ -77,15 +71,13 @@ export class MiniMap {
   private wrap: HTMLElement;
   private canvas: HTMLElement;
   private markers: HTMLElement;
-  private legend: HTMLElement;
   private placed: [HTMLElement, LngLat][] = [];
 
   constructor(options: MiniMapOptions) {
     this.options = options;
     this.canvas = h('div', { class: 'mbx-poi-mm-map' });
     this.markers = h('div', { class: 'mbx-poi-mm-markers' });
-    this.legend = h('ul', { class: 'mbx-poi-mm-legend' });
-    this.wrap = h('figure', { class: 'mbx-poi-minimap' },
+    this.wrap = h('div', { class: 'mbx-poi-minimap' },
       h('div', {
         class: 'mbx-poi-mm-frame', role: 'button', tabindex: 0, 'aria-label': 'Show this place on the map',
         onclick: () => this.select(),
@@ -95,7 +87,6 @@ export class MiniMap {
           this.select();
         },
       }, this.canvas, this.markers),
-      this.legend,
     );
     this.position = this.position.bind(this);
   }
@@ -114,11 +105,6 @@ export class MiniMap {
     if (points.walking) this.placed.push([marker('walking'), points.walking]);
     if (points.driving) this.placed.push([marker('driving'), points.driving]);
     this.markers.replaceChildren(...this.placed.map(([el]) => el));
-    this.legend.replaceChildren(
-      ...(points.walking ? [legendItem('walking')] : []),
-      ...(points.driving ? [legendItem('driving')] : []),
-    );
-    this.legend.hidden = !points.walking && !points.driving;
     for (const [el] of this.placed) el.style.visibility = 'hidden'; // until the camera is set
 
     cancelAnimationFrame(this.frame);

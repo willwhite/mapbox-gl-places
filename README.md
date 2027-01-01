@@ -115,8 +115,7 @@ preset, so it matches. On it:
   `building.mapbox_standard_id` in the Details response, so no footprint
   request is needed. It works on official Standard.
 - **A door** marks the entrance, the `walking` routable point, and **a car**
-  the `driving` one. A point the response doesn't have is left out. The key
-  under the map calls them "Entrance" and "Driving access".
+  the `driving` one. A point the response doesn't have is left out.
 
 Clicking the mini map, or pressing Enter or Space on it, centres the main map
 on the POI beside the card. The mini map itself doesn't pan or zoom. It has
