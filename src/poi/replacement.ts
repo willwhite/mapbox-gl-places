@@ -54,7 +54,6 @@ export class Replacements {
   private sets: Record<CopyState, Map<string, Entry>> = { select: new Map(), viewed: new Map() };
   /** POIs we've hidden, so we can show them again. */
   private hidden = new Map<string, PoiHit>();
-  private mirrored: Record<string, unknown> = {};
   /** Pending hides, so the copy can fade in before the POI under it goes. */
   private hideTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /**
@@ -149,9 +148,10 @@ export class Replacements {
       // of its labels. onStyleData adds it then.
       if (!this.standardPresent()) return;
       // Above everything else, so copies sit on top of Standard's labels.
-      map.addImport({ id: this.importId, url: '', data: fragment as never });
+      // Start from the basemap's config: a write right after addImport can be
+      // lost while the import loads.
+      map.addImport({ id: this.importId, url: '', data: fragment as never, config: this.basemapConfig() } as never);
     }
-    this.mirrored = {};
     this.mirrorConfig();
     // A new style forgets feature-states, so hidden POIs are visible again.
     for (const t of this.hideTimers.values()) clearTimeout(t);
@@ -197,19 +197,32 @@ export class Replacements {
     }
   }
 
+  /** The basemap's values for the config keys the copy layer reads. */
+  private basemapConfig(): Record<string, unknown> {
+    const config: Record<string, unknown> = {};
+    for (const key of Object.keys(fragment.schema)) {
+      try {
+        const value = this.map?.getConfigProperty(this.basemapImportId, key);
+        if (value !== undefined && value !== null) config[key] = value;
+      } catch { /* basemap not ready */ }
+    }
+    return config;
+  }
+
   /**
    * Copies the basemap's config values the copy layer reads (lightPreset,
    * font, POI colours…) into our import, so copies match. Runs on styledata,
-   * which fires when the developer changes config, so it only writes changes.
+   * which fires when the developer changes config. It compares against our
+   * import's own values rather than remembering what it wrote, because a
+   * write while our import is still loading is lost.
    */
   private mirrorConfig(): void {
     const map = this.map;
     if (!map) return;
-    for (const key of Object.keys(fragment.schema)) {
-      let value: unknown;
-      try { value = map.getConfigProperty(this.basemapImportId, key); } catch { continue; }
-      if (value === undefined || value === null || this.mirrored[key] === value) continue;
-      this.mirrored[key] = value;
+    for (const [key, value] of Object.entries(this.basemapConfig())) {
+      let current: unknown;
+      try { current = map.getConfigProperty(this.importId, key); } catch { return; /* import not ready */ }
+      if (current === value) continue;
       try { map.setConfigProperty(this.importId, key, value as never); } catch { /* import not ready */ }
     }
   }
