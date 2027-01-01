@@ -27,6 +27,13 @@ export interface Place {
     source?: 'poi' | 'calculated';
     routable_points?: RoutablePoint[];
   };
+  /** Not in the documented schema; seen in responses. */
+  building?: {
+    mapbox_id?: string;
+    osm_building_id?: string;
+    /** The building's feature id in Mapbox Standard, as a string. */
+    mapbox_standard_id?: string | number;
+  } | null;
   attributes?: Record<string, unknown> & { price_level?: string };
   photos?: { url: string; width?: number | null; height?: number | null; source?: string }[];
   telemetry?: {

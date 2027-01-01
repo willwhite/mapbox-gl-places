@@ -13,6 +13,8 @@ export interface CardContext {
   attributes: [string, string][];
   maxAttributes: number;
   token: () => string | null | undefined;
+  /** The mini map for a place, when the `miniMap` option is on and there's room. */
+  miniMap?: ((place: Place) => HTMLElement | null) | null;
 }
 
 /** Where the place is, and its Places id if known, for the footer links. */
@@ -121,6 +123,7 @@ export function placeBody(ctx: CardContext, place: Place, props: PoiProperties, 
   return h('div', { class: 'mbx-poi-content' },
     header(ctx, name, subtitle),
     status,
+    ctx.miniMap?.(place) ?? null,
     photoStrip,
     rows.length ? h('ul', { class: 'mbx-poi-rows' }, rows) : null,
     week ? hoursTable(week, now.day) : null,

@@ -59,6 +59,7 @@ the `Map` or the plugin, because the plugin can't see GL JS's module.
 | `card` | | `compactBreakpoint`, `attributes`, `maxAttributes` and `render`. |
 | `injectCss` | `true` | Set `false` and load `mapbox-gl-places/style.css` yourself. |
 | `permalink` | `false` | Keep the open card in the URL fragment, so a copied link opens it again. Needs a named map `hash`. See below. |
+| `miniMap` | `false` | Show a small 3D map in the card with the place's building, its walking access point and its driving access point. See below. |
 
 ### Events and methods
 
@@ -102,6 +103,33 @@ map.addControl(new MapboxPlaces({ permalink: true }));
 ```
 
 A card with no details found has no Places id, so it isn't kept in the URL.
+
+### Mini map
+
+With `miniMap: true`, the card shows a small pitched Standard map between the
+opening status and the photos. It uses the main map's light preset, so it
+matches. On it:
+
+- **The building** is in Standard's selected colour. The plugin gives the
+  building `select` in Standard's `buildings` featureset, by the
+  `building.mapbox_standard_id` in the Details response, so no footprint
+  request is needed. It works on official Standard.
+- **A pin** marks the place.
+- **A door** marks the `walking` routable point, and **a car** the `driving`
+  one. A point the response doesn't have is left out. The key under the map
+  calls them "Walking access" and "Driving access", not entrances: Places
+  doesn't say the walking point is a door.
+
+It makes no extra Places requests: everything comes from the Details response
+the card already fetches. It is one more GL map, made the first time a card
+opens and reused for every card after that, so the page holds at most one
+extra WebGL context. Its tiles count as map loads on your token. It's left out
+of the bottom sheet on maps narrower than `card.compactBreakpoint`, and out of
+a card drawn by `card.render`.
+
+```js
+map.addControl(new MapboxPlaces({ miniMap: true }));
+```
 
 ## How it finds the place
 
